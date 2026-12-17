@@ -139,6 +139,7 @@ updated 2026-12-17 — steps 1–4 done, all committed.
 - build: `go build ./...` · tests: `go test ./... -count=1` · fmt check: `gofmt -l .` · vet: `go vet ./...`.
 - run locally: `QUOTES_DB=/tmp/opencode/quotes-dev.db PORT=8080 go run ./cmd/quotes` (db file defaults to `./quotes.db`).
 - smoke: `curl -s localhost:8080/healthz`, create via form post to `/quotes/new`, watch the redirect to `/quotes/{id}`.
+- **cleanup when work is done**: kill any dev/smoke servers left running from this session (`ps aux | grep quotes`, `ss -tlnp` for the port) and remove their temp dbs/binaries under `/tmp/opencode`. leftover servers on this host caused port collisions before — check before picking a smoke-test port.
 
 ### step 1 — store (done)
 
