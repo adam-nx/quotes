@@ -1474,7 +1474,6 @@ func TestRandomPageRendersAndRerolls(t *testing.T) {
 			`aria-label="copy quote"`,                 // copy button
 			`class="date"><a href="/quotes/`,          // link to the quote page
 			rerollBtn,
-			`<p class="muted"><a href="/random">another →</a></p>`, // no-js fallback
 		} {
 			if !strings.Contains(body, want) {
 				t.Errorf("roll %d missing %q:\n%s", i, want, body)

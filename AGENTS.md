@@ -246,9 +246,10 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   set): `handleRandom` mirrors `handleLanding` — `store.RandomQuote()` renders
   like the landing pick (heClass, copybtn, `data-id`, link to the quote
   page) inside a `#random-quote` wrapper. **"another →"** is a primary button
-  with `hx-get="/random" hx-target="#random-quote" hx-swap="outerHTML"` plus
-  a muted plain `/random` link (no-js re-roll on full load) — **both sit in a
-  `.random-controls` div above the card** (2026-12-17, was below it): the
+  with `hx-get="/random" hx-target="#random-quote" hx-swap="outerHTML"` —
+  **it sits alone in a `.random-controls` div above the card** (2026-12-17,
+  was below it, and a muted plain `/random` no-js link sat beside it until
+  adam removed it the same day — one control, htmx-only): the
   card's height varies per roll, so below-card controls landed at a
   different height on every htmx swap. the "open this quote →" `.back` link
   stays **below** the card — its target changes per roll, it's per-quote
