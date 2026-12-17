@@ -125,13 +125,14 @@ following the existing pattern used by jellyfin/shelfmark/books (trusted https a
 
 ## open items
 
-1. **git remote for coolify** — options: private github repo + coolify deploy key (recommended; repo has no secrets anyway), or public repo. no `gh` cli is installed on this host, so either you create the repo, or i push to a remote you point me at.
-2. **cloudflare dns records** — need to be added by adam (the traefik dns-01 token can't create records).
+1. ~~git remote for coolify~~ — **done**: `origin` = `git@github.com:adam-nx/quotes.git` (ssh), pushed 2026-12-17.
+2. **cloudflare dns records** — need to be added by adam (the traefik dns-01 token can't create records). update: `*.home.adam-nx.uk` is a **wildcard A → 192.168.1.159** (verified via a random-name dig), so only **one** record is needed: `quotes.adam-nx.uk` CNAME → `quotes.home.adam-nx.uk`, dns-only.
 3. fritz!box rebind exception for the new hostname — only if resolution fails from the lan.
+4. **coolify private-repo access + server uuid** — the coolify api token can't manage deploy keys / github apps / servers. either the github repo goes public (then `create_application action=public` works end-to-end), or adam sets up a deploy key / github app in the coolify ui and passes the uuid; and the localhost server uuid (from the ui url) is needed by `create_application`.
 
 ## status / working notes
 
-updated 2026-12-17 — steps 1–6 done, all committed. **next: step 7 (coolify deploy)** — blocked on open items 1–2 (git remote, cloudflare dns), both need adam.
+updated 2026-12-17 — steps 1–6 done, all committed and pushed to `github.com/adam-nx/quotes`. **next: step 7 (coolify deploy)** — blocked on open items 2 & 4 (one dns record, coolify repo access + server uuid), both need adam.
 
 ### toolchain & commands (this host)
 
