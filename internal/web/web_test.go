@@ -559,21 +559,21 @@ func TestMilestonesKidPages(t *testing.T) {
 		t.Errorf("milestones not chronological: birth should come before later entries")
 	}
 
-	// louis: approx dates read "around …" and the age chip carries the ~
+	// louis: approx dates read "~"-prefixed and the age chip carries the ~
 	code, body = getBody(t, ts, "/milestones/louis", nil)
 	if code != http.StatusOK {
 		t.Fatalf("GET /milestones/louis = %d", code)
 	}
 	for _, want := range []string{
-		"around march 2023",
+		"~monday 20th march 2023",
 		`<span class="age-chip">~8m</span>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("/milestones/louis missing %q:\n%s", want, body)
 		}
 	}
-	if strings.Contains(body, "20th march 2023") {
-		t.Errorf("approx milestone should read %q, not a full date:\n%s", "around march 2023", body)
+	if strings.Contains(body, "around") {
+		t.Errorf("approx milestone should read %q, not \"around …\":\n%s", "~monday 20th march 2023", body)
 	}
 
 	// unknown kids 404
@@ -744,7 +744,7 @@ func TestMilestoneNewForm(t *testing.T) {
 }
 
 // TestMilestoneCreateFlow: POST the add form → redirect to the kid page, the
-// entry shows up there with the "around" date + ~ age chip (approx=on).
+// entry shows up there with the ~-prefixed date + ~ age chip (approx=on).
 func TestMilestoneCreateFlow(t *testing.T) {
 	st, ts := newTestServer(t)
 	form := url.Values{}
@@ -767,7 +767,7 @@ func TestMilestoneCreateFlow(t *testing.T) {
 		t.Fatalf("GET /milestones/tom = %d", code)
 	}
 	for _, want := range []string{
-		"around march 2020",
+		"~saturday 28th march 2020",
 		`<span class="age-chip">~11m</span>`,
 		"first steps",
 	} {

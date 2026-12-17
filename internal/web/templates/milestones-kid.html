@@ -12,7 +12,7 @@
 <ol class="timeline">
 	{{range .Entries}}
 	<li class="tl-item{{if eq .Number 1}} birth{{end}}{{heClass .Milestone}}"{{heDir .Milestone}}>
-		<p class="tl-meta" dir="ltr">{{if .Approx}}<span class="tl-date">around {{dateFmtMonth .Date}}</span>{{else}}<span class="tl-date">{{dateFmt .Date}}</span>{{end}}{{with .Age}}<span class="age-chip">{{.}}</span>{{end}}<a class="muted tl-edit" href="/milestones/{{.ID}}/edit">edit</a></p>
+		<p class="tl-meta" dir="ltr">{{if .Approx}}<span class="tl-date">~{{dateFmt .Date}}</span>{{else}}<span class="tl-date">{{dateFmt .Date}}</span>{{end}}{{with .Age}}<span class="age-chip">{{.}}</span>{{end}}<a class="muted tl-edit" href="/milestones/{{.ID}}/edit">edit</a></p>
 		<p class="tl-text" dir="auto">{{.Text}}</p>
 	</li>
 	{{end}}

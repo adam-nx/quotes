@@ -32,10 +32,9 @@ type Server struct {
 // at build/test time, never in production.
 func New(st *store.Store) (*Server, error) {
 	funcs := template.FuncMap{
-		"dateFmt":      formatDate,
-		"dateFmtMonth": formatDateMonth,
-		"plainFmt":     formatPlain,
-		"heClass":      heClass,
+		"dateFmt":  formatDate,
+		"plainFmt": formatPlain,
+		"heClass":  heClass,
 		// heDir emits whole attributes (dir/lang) in tag position, where
 		// html/template only lets template.HTMLAttr-typed values through
 		// verbatim — a plain string would render as ZgotmplZ.
@@ -164,16 +163,6 @@ func formatDate(iso string) string {
 		strings.ToLower(t.Month().String()),
 		t.Year(),
 	)
-}
-
-// formatDateMonth renders an ISO date as "march 2023" — the fuzzy month-year
-// form for approximate ("~") milestone dates, shown as "around march 2023".
-func formatDateMonth(iso string) string {
-	t, err := time.Parse("2006-01-02", iso)
-	if err != nil {
-		return iso // not a real date; show it raw rather than nothing
-	}
-	return fmt.Sprintf("%s %d", strings.ToLower(t.Month().String()), t.Year())
 }
 
 // formatTime renders a stored timestamp like "17 dec 2026, 14:32 utc".

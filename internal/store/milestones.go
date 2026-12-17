@@ -10,12 +10,12 @@ import (
 
 // Milestone is one dated development milestone for one of the kids (first
 // words, first steps…) — the lists at the top of the original source files.
-// approx marks a "~" date, rendered "around …" in the ui.
+// approx marks a "~" date, rendered with a "~" prefix in the ui.
 type Milestone struct {
 	ID        int64  `json:"id"`
 	Kid       string `json:"kid"`    // "tom" or "louis"
 	Date      string `json:"date"`   // ISO yyyy-mm-dd
-	Approx    bool   `json:"approx"` // "~" dates → "around …"
+	Approx    bool   `json:"approx"` // "~" dates → "~"-prefixed dateFmt in the ui
 	Text      string `json:"text"`
 	CreatedAt string `json:"created_at"`
 }

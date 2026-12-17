@@ -79,7 +79,7 @@ lines     (id, quote_id → quotes, position, speaker_id → speakers, text)
 revisions (id, quote_id → quotes, kind -- create|update|delete
            user, before_json, after_json, changed_at)
 milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
-           approx -- int flag: "~" dates → "around …", text, created_at)
+           approx -- int flag: "~" dates → ~-prefixed dateFmt, text, created_at)
            -- from the source-file headers, one-time import (plan.md item 2)
 ```
 
@@ -338,8 +338,10 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   total, keeping the `::after` line's `left: 4.5px` centered on the dot.
   the reset originally missed pseudo-elements — the dot rendered 15px wide
   (center 7.5px) and the line hung 2px left of its centerline; fixed
-  2026-12-17. exact dates via `dateFmt`; `approx=1` dates
-  render **"around march 2023"** (`dateFmtMonth`). text elements carry
+  2026-12-17. exact dates via `dateFmt`; `approx=1` dates render the
+  **same full date with a `~` prefix** ("~monday 20th march 2023" — same
+  `dateFmt`, prefixed; was "around march 2023" via a now-removed
+  `dateFmtMonth` month-only form, 2026-12-17). text elements carry
   `dir="auto"`; hebrew entries get `heClass` + `heDir` **on the `li`**
   with css keeping dates left (`.tl-item.he` rules). kid quote pages
   (/tom, /louis) link "milestones →" to their own milestones page; back
@@ -531,7 +533,7 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   links, 404s, healthz, user cookie, kid-page prefilter/path-keeping,
   milestones chooser + per-kid pages (timeline, age chips, he handling, 404s), **milestone
   add/edit forms** (`TestMilestone*` — new form both kids + bad-kid 404,
-  create incl. approx → "around …" + ~chip, 422 keeps input, edit pre-fill +
+  create incl. approx → ~-prefixed date + ~chip, 422 keeps input, edit pre-fill +
   update + created_at untouched, unknown id 404s, kid-page add button +
   edit links, 3-segment route coexistence), **nav menu** (`TestNavMenu` — menu markup + every link
   asserted on all six pages) + **topbar add button**

@@ -371,7 +371,7 @@ user), ui copy lowercase english like the rest of the app.
 - **templates**: one new set, `milestones-form.html`, serving both new and
   edit the way form.html serves quote new+edit. fields: date (`type="date"`,
   today pre-filled), approx checkbox ("~ approximate date" — approx dates
-  render "around …" on the kid pages), text textarea. 422 re-render keeps
+  render the full date with a "~" prefix on the kid pages), text textarea. 422 re-render keeps
   the error on top + typed input, success redirects to `/milestones/{kid}`.
 - **kid page**: "+ add milestone" primary button in the existing `.page-head`
   (same pattern as "+ add quote" in list.html) + a muted "edit" link at the
@@ -394,7 +394,7 @@ build order:
    template-set registration, milestones-kid.html, style.css. edit route
    reshaped to `/milestones/{id}/edit` after the mux-conflict panic above.)
 3. [x] web tests: new form both kids + 404s, create incl. approx (→
-   "around …" + ~chip), 422 keeps input, edit pre-fill + update, unknown id
+   ~-prefixed date + ~chip), 422 keeps input, edit pre-fill + update, unknown id
    404s, kid-page add button + edit links, routing test proving the
    2-segment kid page and both 3-segment routes coexist.
    (done 2026-12-17: `TestMilestoneNewForm`, `TestMilestoneCreateFlow`,
@@ -404,7 +404,7 @@ build order:
 4. [x] gates: build, `go test ./... -count=1`, `gofmt -l .`, `go vet ./...`
    — all green.
 5. [x] dev-server smoke on a picked high-range port: healthz, both new
-   forms, create (approx) → kid page with "around" + ~chip, edit form
+   forms, create (approx) → kid page with the ~-prefixed date + ~chip, edit form
    pre-fill, edit post → kid page updated, 422s keep input, 404s, server
    killed by exact verified pid (prod container untouched), temp db +
    logs removed.
@@ -516,3 +516,28 @@ build order:
    (and the stale milestones-kid + testing references) updated.
 5. [ ] commit/push to master — **no coolify deploy**: deploy happens
    after review.
+
+## ask (2026-12-17): approx milestones render "~monday 20th march 2023", not "around march 2023"
+
+adam: "'around' milestones should simply render the date with a ~ prefix"
+(settled after two refinements: full `dateFmt` precision — "~monday 16th
+september 2019" — not a month-only form).
+
+- **change**: one template branch in milestones-kid.html —
+  `around {{dateFmtMonth .Date}}` → `~{{dateFmt .Date}}`. approx entries now
+  render the same weekday+ordinal+lowercase date as exact ones, just
+  `~`-prefixed, matching the `~11m` age-chip convention.
+- **dateFmtMonth/formatDateMonth removed** — that branch was its only caller,
+  and the repo keeps the hand-rolled template-func set tidy.
+- tests: TestMilestonesKid louis approx assertions → "~monday 20th march
+  2023" + a ban on "around"; TestMilestoneCreateFlow → "~saturday 28th march
+  2020".
+
+build order:
+
+1. [x] template branch + dateFmtMonth removal + test updates + docs
+   (store milestone comment, agents.md ×3, earlier plan sections).
+2. [x] gates: build, `go test ./... -count=1`, `gofmt -l .`, `go vet ./...`.
+3. [x] dev-server smoke: approx entry renders the ~-prefixed full date.
+4. [x] commit/push (with the landing "less is more" change already on
+   master); coolify deploy + prod verification follows.
