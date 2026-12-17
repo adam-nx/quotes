@@ -26,19 +26,19 @@
 		open.removeAttribute('open');
 	});
 
-	// tap a quote card → edit it. delegated on the document so htmx-swapped
-	// list fragments get it too. cards carry data-id (list, kid pages,
-	// landing — the quote page is not a tap target, it has edit/delete).
-	// clicks on links/buttons are theirs (the date link goes to the quote
-	// view), and an active text selection means the reader is selecting, not
-	// tapping.
+	// tap a quote card → go to its page. delegated on the document so
+	// htmx-swapped list fragments get it too. cards carry data-id (list,
+	// kid pages, landing — the quote page is not a tap target, it has
+	// edit/delete).
+	// clicks on links/buttons are theirs, and an active text selection
+	// means the reader is selecting, not tapping.
 	document.addEventListener('click', function (e) {
 		var card = e.target.closest('.quote[data-id]');
 		if (!card) return;
 		if (e.target.closest('a, button')) return;
 		var sel = window.getSelection();
 		if (sel && !sel.isCollapsed) return;
-		location.href = '/quotes/' + card.getAttribute('data-id') + '/edit';
+		location.href = '/quotes/' + card.getAttribute('data-id');
 	});
 
 	// copy button: data-copy carries the shareable plain text rendered
