@@ -20,8 +20,7 @@
 		{{with .Context}}<p class="context" dir="auto">{{.}}</p>{{end}}
 		{{template "lines" .Lines}}
 	</article>
-	<p class="back"><a href="/quotes/{{.ID}}">open this quote →</a></p>
-	{{else}}
+	{{else}
 	<p class="empty">no quotes yet. <a href="/quotes/new">add the first one</a>.</p>
 	{{end}}
 </div>
