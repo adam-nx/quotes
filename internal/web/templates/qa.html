@@ -1,0 +1,28 @@
+{{define "content"}}
+<h1>qa report</h1>
+<p class="muted">the audit of the db against the original source files. every quote id
+mentioned in the report links to that quote's edit page.</p>
+{{if .Revised}}
+<section id="versions">
+	<h2>edited quotes — pick a version, then edit</h2>
+	{{range .Revised}}
+	<div class="qa-version-group">
+		<p class="qa-version-head"><a href="/quotes/{{.QuoteID}}">quote #{{.QuoteID}}</a> · {{dateFmt .Date}}</p>
+		<div class="versions">
+			{{range .Versions}}
+			<article class="quote version{{heClass .Q}}"{{heDir .Q}}>
+				<p class="date">{{.Label}}</p>
+				{{with .Q.Context}}<p class="context" dir="auto">{{.}}</p>{{end}}
+				{{template "lines" .Q.Lines}}
+				<a class="btn" href="{{.EditURL}}">edit this version →</a>
+			</article>
+			{{end}}
+		</div>
+	</div>
+	{{end}}
+</section>
+{{end}}
+<article class="report">
+{{.Report}}
+</article>
+{{end}}

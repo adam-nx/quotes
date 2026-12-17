@@ -65,6 +65,29 @@ func (s *Store) ListRevisions(quoteID int64) ([]Revision, error) {
 	return revs, rows.Err()
 }
 
+// RevisedQuoteIDs returns the ids of quotes with an 'update' revision —
+// quotes that were edited after their import — ordered by id. The qa
+// page lists their stored versions side by side. Ids whose quote was
+// deleted afterwards still come back (revisions outlive quotes); callers
+// skip the ones that no longer resolve to a live quote.
+func (s *Store) RevisedQuoteIDs() ([]int64, error) {
+	rows, err := s.db.Query(
+		`SELECT DISTINCT quote_id FROM revisions WHERE kind = 'update' ORDER BY quote_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 // parseSnapshot decodes a stored snapshot json; NULL or "" maps to nil (the
 // side that doesn't exist for create/delete revisions).
 func parseSnapshot(raw sql.NullString) (*Snapshot, error) {

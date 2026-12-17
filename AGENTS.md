@@ -15,6 +15,7 @@ building and running the app. **new work is planned in `plan.md`.**
 | sqlite driver | `modernc.org/sqlite` — pure go, no cgo → static binary, fts5 included |
 | frontend | htmx, vendored locally and embedded (no cdn dependency at runtime) |
 | css | hand-rolled, small, system-ui fonts, warm neutral palette, mobile-first single column |
+| markdown | **goldmark** (gfm) — renders the embedded `qa-report.md` for `/qa`; html escaped, no raw html pass-through |
 | quote structure | structured: date + optional context (the `(משחקים רמיקוב)` line) + ordered lines of (speaker, text) |
 | speakers | pick from existing list; add-a-new-speaker inline (auto-created by the api too) |
 | auth | none — domain is inside the private vpn. no passwords. |
@@ -30,6 +31,9 @@ cmd/quotes/main.go        — server, routes
 internal/store/           — open/migrate db, all queries, fts, dedupe hash
 internal/web/             — handlers, templates (go:embed)
 static/                   — embed.go, style.css, app.js, htmx.min.js (go:embed)
+qareport.go               — root package: //go:embed of qa-report.md (embed patterns
+                           can't reach above their file's dir, so only the root
+                           package can embed a root-level doc)
 Dockerfile
 AGENTS.md  plan.md  README.md
 ```
@@ -186,7 +190,7 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   `.vh` utility); `app.js` closes an open menu on outside click (delegated
   document listener; navigation is a full load so it self-closes anyway).
   `.menu-links` (absolute-positioned dropdown card, same css vars) holds
-  **home, all quotes, tom, louis, milestones, random, + add quote**. the
+  **home, all quotes, tom, louis, milestones, random, qa report, + add quote**. the
   topbar stays in-flow/not sticky (the pager `show:#quotes-list:top` swap
   modifier depends on it) — `space-between` was dropped, the picker is
   `margin-left: auto`.
@@ -196,7 +200,7 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   conversations included), `/quotes/new`, `/quotes/{id}` (quote rendered like
   the prompt.md example + change history + edit/delete), `/quotes/{id}/edit`,
   `/milestones` (read-only, per-kid milestone sections), `/random` (a rolled
-  quote, see below).
+  quote, see below), `/qa` (the qa report, see below).
 - **landing page** (`GET /{$}`, `internal/web/landing.go` + `landing.html`
   template set): **quote of the day** = `store.DailyQuote(seed)` with seed =
   today's ISO date in the **host tz** (the `web.clock` var — tests pin it).
@@ -219,6 +223,32 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   `HX-Request` → `randomfragment` only (heading stays put), full page
   otherwise. empty store → the landing's empty state, no re-roll controls.
   linked from the nav menu + the "random quote" landing quick card.
+- **qa report page** (`GET /qa`, `internal/web/qa.go` + `qa.html` set):
+  renders the repo's `qa-report.md` (the db-vs-sources audit) as html with
+  **goldmark/gfm**, embedded via the **root package `qareport.go`** and
+  rendered per request (tiny doc). the md's own `# …` title line is dropped
+  (`dropTitle`, the page has its own h1) and every **quote-id mention —
+  `id 182`, `ids 15, 16, 59`, chains like `id 126+127` — is linkified to
+  `/quotes/{id}/edit`** (`linkifyQuoteIDs`, regex over the md source; the
+  bare chain numbers link individually). above the report sits the
+  **version picker**: every quote with an `update` revision
+  (`store.RevisedQuoteIDs()`, ordered by id; deleted-but-edited ids are
+  returned but skipped via GetQuote ErrNotFound) gets a group of version
+  cards — the current quote plus every **distinct** revision snapshot
+  (newest first, deduped by the canonical snapshot json key, so an edit's
+  After ≡ the next-newer edit's Before shows once), each card labeled
+  (current / "before {user}'s edit · {time}") and linking to
+  **`/quotes/{id}/edit?rev={rid}&side=before|after`**. `handleEdit` accepts
+  those params and pre-fills the form from the stored snapshot instead of
+  the live quote, with a `.note` hint ("editing the version from … — saving
+  will make it the current version"); bad/unknown rev or side → 404.
+  version cards use the `.quote` card css (+ `heClass`/`heDir`) in a
+  1-col grid, 2-col ≥700px. the report body is styled under `.report`
+  (gfm tables/heads/code, lowercase-english ui copy).
+  **formatTime gotcha (fixed)**: its layout said `"2 jan 2006, 15:04"` —
+  lowercase `jan` is *not* a Go time layout token, it's literal text, so
+  every revision timestamp rendered "… jan 2026 …" regardless of month.
+  layouts are `"2 Jan 2006, 15:04"` lowercased after formatting.
 - **kid pages** (`/tom`, `/louis`): `handleList(basePath, speaker)` is an
   http.HandlerFunc closure taking a base path + fixed speaker — `/quotes` is
   `handleList("/quotes", "")`, the all-quotes list (the landing lives at `/`).
@@ -403,8 +433,9 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
 
 - go unit tests for the store: crud, fts search (hebrew + english + typo),
   dedupe (incl. backfill-on-reopen, update re-hash), revisions/diff, delete
-  keeps revision, **random quote** (real picks + lines, ≥2 distinct across 50
-  rolls, ErrNotFound on empty).
+  keeps revision, **revised-quote ids** (`revisions_test.go` — update
+  revisions only, deleted-but-edited ids still returned), **random quote**
+  (real picks + lines, ≥2 distinct across 50 rolls, ErrNotFound on empty).
 - web tests (`internal/web/web_test.go`, httptest + in-memory store): empty
   state, list rendering incl. hebrew, create flow with inline new-speaker,
   validation error keeps input, update+delete, htmx fragment, pagination
@@ -415,6 +446,11 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   365-day range; links out; empty state) **and the `/?…` → 301 `/quotes?…`
   redirect**, **random page** (`TestRandomPage*` — renders/rolls seeded
   quotes ≥2 distinct, htmx fragment, empty state, re-roll button wiring).
+- qa page tests (`internal/web/qa_test.go`): the report renders with ids
+  linkified to edit pages (incl. the `126+127` chain) + its own title line
+  dropped, the version picker shows current + pre-edit cards with their edit
+  urls, deleted quotes are skipped, and `?rev=&side=` pre-fills the form
+  from the right snapshot (before/after/plain/bad → 404s).
 - api tests (`internal/web/api_test.go`): single + bulk create, dedupe skip
   incl. mixed chunk, validation + chunk atomicity, list/filters/paging/bad
   params, speakers, put/delete/404s, user resolution body→cookie→adam.

@@ -79,6 +79,7 @@ type formView struct {
 	Context string
 	Rows    []formRow
 	Err     string
+	Note    string // hint shown above the form (editing a past version)
 }
 
 // handleList shows the quotes, newest first (best match first when
@@ -292,7 +293,10 @@ func kindLabel(kind string) string {
 	return kind
 }
 
-// handleEdit shows the edit form pre-filled with the quote.
+// handleEdit shows the edit form pre-filled with the quote — or, with a
+// ?rev=&side= pair (the qa page's version picker links here), with one
+// stored revision snapshot instead, so a past version can be edited and
+// re-saved as the current one.
 func (s *Server) handleEdit(w http.ResponseWriter, r *http.Request) {
 	id, err := pathID(r)
 	if err != nil {
@@ -308,7 +312,7 @@ func (s *Server) handleEdit(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	s.renderForm(w, r, formView{
+	v := formView{
 		baseView: newBase(r),
 		Title:    "edit quote",
 		Action:   fmt.Sprintf("/quotes/%d/edit", id),
@@ -316,7 +320,32 @@ func (s *Server) handleEdit(w http.ResponseWriter, r *http.Request) {
 		Date:     q.Date,
 		Context:  q.Context,
 		Rows:     rowsFromQuote(q),
-	})
+	}
+	if revQS := r.URL.Query().Get("rev"); revQS != "" {
+		revID, err := strconv.ParseInt(revQS, 10, 64)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		revs, err := s.store.ListRevisions(id)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		sn, label, err := versionForEdit(revs, revID, r.URL.Query().Get("side"))
+		if err != nil {
+			if errors.Is(err, errNoVersion) {
+				http.NotFound(w, r)
+				return
+			}
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		v.Date, v.Context = sn.Date, sn.Context
+		v.Rows = rowsFromSnapshot(sn)
+		v.Note = label + " — saving will make it the current version"
+	}
+	s.renderForm(w, r, v)
 }
 
 // handleUpdate replaces the quote's content (all lines) with the form values.
@@ -398,6 +427,16 @@ func (s *Server) formError(w http.ResponseWriter, r *http.Request, title, action
 func rowsFromQuote(q store.Quote) []formRow {
 	rows := make([]formRow, len(q.Lines))
 	for i, l := range q.Lines {
+		rows[i] = formRow{Idx: i, Speaker: l.Speaker, Text: l.Text}
+	}
+	return rows
+}
+
+// rowsFromSnapshot builds line rows from a stored revision snapshot —
+// the pre-fill when editing a past version.
+func rowsFromSnapshot(sn *store.Snapshot) []formRow {
+	rows := make([]formRow, len(sn.Lines))
+	for i, l := range sn.Lines {
 		rows[i] = formRow{Idx: i, Speaker: l.Speaker, Text: l.Text}
 	}
 	return rows

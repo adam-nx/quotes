@@ -1,6 +1,7 @@
 {{define "content"}}
 <h1>{{.Title}}</h1>
 {{with .Err}}<p class="error" role="alert">{{.}}</p>{{end}}
+{{with .Note}}<p class="note">{{.}}</p>{{end}}
 <form class="quote-form" method="post" action="{{.Action}}">
 	<div class="field">
 		<label for="f-date">date</label>

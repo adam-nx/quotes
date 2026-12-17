@@ -48,6 +48,7 @@ func New(st *store.Store) (*Server, error) {
 		"milestones": {"templates/layout.html", "templates/shared.html", "templates/milestones.html"},
 		"landing":    {"templates/layout.html", "templates/shared.html", "templates/landing.html"},
 		"random":     {"templates/layout.html", "templates/shared.html", "templates/random.html"},
+		"qa":         {"templates/layout.html", "templates/shared.html", "templates/qa.html"},
 	}
 	tmpl := make(map[string]*template.Template, len(sets))
 	for name, files := range sets {
@@ -82,6 +83,9 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /milestones", s.handleMilestones)
 	// random quote: one rolled quote, "another →" re-rolls it in place
 	mux.HandleFunc("GET /random", s.handleRandom)
+	// qa report: the audit write-up (embedded qa-report.md) with quote ids
+	// linked to edit pages + a stored-versions picker for edited quotes
+	mux.HandleFunc("GET /qa", s.handleQA)
 	// json api for scripts + the llm import (no auth — vpn only)
 	mux.HandleFunc("GET /api/speakers", s.apiSpeakers)
 	mux.HandleFunc("GET /api/quotes", s.apiListQuotes)
@@ -163,13 +167,14 @@ func formatDateMonth(iso string) string {
 
 // formatTime renders a stored timestamp like "17 dec 2026, 14:32 utc".
 // Revisions are stored in UTC and shown as-is — the timestamps are clues,
-// not legal records.
+// not legal records. ("jan" lowercase is not a Go layout token — the
+// month token is "Jan", lowercased after formatting for the ui copy.)
 func formatTime(rfc3339 string) string {
 	t, err := time.Parse(time.RFC3339, rfc3339)
 	if err != nil {
 		return rfc3339 // not a real timestamp; show it raw
 	}
-	return t.Format("2 jan 2006, 15:04") + " utc"
+	return strings.ToLower(t.Format("2 Jan 2006, 15:04")) + " utc"
 }
 
 // ordinal is the english day suffix: 1st, 2nd, 3rd, 4th… 11th–13th.
