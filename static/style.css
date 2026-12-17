@@ -1,0 +1,285 @@
+/* quotes — small hand-rolled stylesheet. warm neutrals, system fonts,
+   mobile-first single column. */
+
+:root {
+	--bg: #faf6f0;
+	--card: #fffdf8;
+	--ink: #38332c;
+	--muted: #8d8577;
+	--accent: #c2603e;
+	--accent-soft: #f3e3da;
+	--border: #e7dfd2;
+	--danger: #b34e33;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+html {
+	-webkit-text-size-adjust: 100%;
+}
+
+body {
+	margin: 0;
+	font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+	font-size: 17px;
+	line-height: 1.55;
+	color: var(--ink);
+	background: var(--bg);
+}
+
+.wrap {
+	max-width: 640px;
+	margin: 0 auto;
+	padding: 1rem 1rem 3rem;
+}
+
+.topbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	padding: 0.7rem 1rem;
+	border-bottom: 1px solid var(--border);
+	background: var(--card);
+}
+
+.brand {
+	font-weight: 700;
+	font-size: 1.15rem;
+	text-decoration: none;
+	color: var(--accent);
+}
+
+.user-picker {
+	font-size: 0.9rem;
+	color: var(--muted);
+}
+
+a {
+	color: var(--accent);
+}
+
+h1 {
+	font-size: 1.3rem;
+	margin: 1rem 0;
+}
+
+.page-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+}
+
+.page-head h1 {
+	margin: 0;
+}
+
+/* quote cards */
+
+.quote {
+	background: var(--card);
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	padding: 1rem 1.1rem;
+	margin: 0 0 1rem;
+	box-shadow: 0 1px 2px rgba(60, 50, 40, 0.05);
+}
+
+.quote .date {
+	margin: 0 0 0.35rem;
+	font-weight: 600;
+	font-size: 0.95rem;
+}
+
+.quote .date a {
+	color: var(--ink);
+	text-decoration: none;
+}
+
+.quote .date a:hover {
+	color: var(--accent);
+	text-decoration: underline;
+}
+
+.quote .context {
+	margin: 0 0 0.4rem;
+	color: var(--muted);
+	font-size: 0.9rem;
+}
+
+.line {
+	margin: 0.15rem 0;
+}
+
+.line .speaker {
+	font-weight: 600;
+}
+
+.empty,
+.muted {
+	color: var(--muted);
+}
+
+.back {
+	margin-top: 1.5rem;
+}
+
+/* buttons */
+
+.btn {
+	display: inline-block;
+	padding: 0.4rem 0.85rem;
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	background: var(--card);
+	color: var(--ink);
+	font-size: 0.95rem;
+	line-height: inherit;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.btn:hover {
+	border-color: var(--accent);
+	color: var(--accent);
+}
+
+.btn.primary {
+	background: var(--accent);
+	border-color: var(--accent);
+	color: #fff;
+}
+
+.btn.primary:hover {
+	background: #a85236;
+	color: #fff;
+}
+
+.btn.danger {
+	color: var(--danger);
+}
+
+.btn.danger:hover {
+	border-color: var(--danger);
+	background: var(--danger);
+	color: #fff;
+}
+
+.pager {
+	display: flex;
+	justify-content: space-between;
+	gap: 0.5rem;
+	margin: 1rem 0;
+}
+
+/* forms */
+
+.field {
+	margin-bottom: 0.85rem;
+}
+
+.field label {
+	display: block;
+	margin-bottom: 0.25rem;
+	font-weight: 600;
+	font-size: 0.9rem;
+}
+
+input,
+select {
+	font: inherit;
+	padding: 0.45rem 0.6rem;
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	background: #fff;
+	color: var(--ink);
+}
+
+input {
+	width: 100%;
+	max-width: 320px;
+}
+
+input:focus,
+select:focus {
+	outline: 2px solid var(--accent-soft);
+	border-color: var(--accent);
+}
+
+fieldset.lines-field {
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	background: var(--card);
+	padding: 0.75rem 0.9rem 0.9rem;
+	margin: 0 0 1rem;
+}
+
+fieldset.lines-field legend {
+	font-weight: 600;
+	font-size: 0.9rem;
+	padding: 0 0.3rem;
+}
+
+.line-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+	align-items: center;
+	margin-bottom: 0.5rem;
+}
+
+.line-row .speaker-select {
+	flex: 0 1 150px;
+	min-width: 120px;
+}
+
+.line-row .speaker-new {
+	flex: 0 1 150px;
+	max-width: 150px;
+}
+
+.line-row .line-text {
+	flex: 1 1 180px;
+	max-width: none;
+}
+
+.line-row .remove {
+	flex: none;
+	border: none;
+	background: none;
+	color: var(--muted);
+	font-size: 1rem;
+	cursor: pointer;
+	padding: 0.2rem 0.4rem;
+}
+
+.line-row .remove:hover {
+	color: var(--danger);
+}
+
+.actions {
+	display: flex;
+	gap: 0.6rem;
+	align-items: center;
+}
+
+.inline {
+	display: inline;
+}
+
+.error {
+	background: #fbeae4;
+	border: 1px solid #eccdc2;
+	color: var(--danger);
+	padding: 0.6rem 0.9rem;
+	border-radius: 8px;
+}
+
+@media (min-width: 700px) {
+	html {
+		font-size: 18px;
+	}
+}

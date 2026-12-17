@@ -1,0 +1,25 @@
+{{define "content"}}
+<h1>{{.Title}}</h1>
+{{with .Err}}<p class="error" role="alert">{{.}}</p>{{end}}
+<form class="quote-form" method="post" action="{{.Action}}">
+	<div class="field">
+		<label for="f-date">date</label>
+		<input id="f-date" type="date" name="date" value="{{.Date}}" required>
+	</div>
+	<div class="field">
+		<label for="f-context">context <span class="muted">(optional)</span></label>
+		<input id="f-context" name="context" dir="auto" placeholder="e.g. (משחקים רמיקוב)" value="{{.Context}}">
+	</div>
+	<fieldset class="lines-field">
+		<legend>lines</legend>
+		<div id="lines">
+			{{range .Rows}}{{template "linerow" .}}{{end}}
+		</div>
+		<button type="button" class="btn" id="add-line">+ add line</button>
+	</fieldset>
+	<div class="actions">
+		<button class="btn primary" type="submit">save</button>
+		<a class="btn" href="{{.Back}}">cancel</a>
+	</div>
+</form>
+{{end}}

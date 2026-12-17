@@ -1,0 +1,30 @@
+{{define "content"}}
+<div class="page-head">
+	<h1>quotes</h1>
+	<a class="btn primary" href="/quotes/new">+ add quote</a>
+</div>
+{{template "listfragment" .}}
+{{end}}
+
+{{define "listfragment"}}
+<div id="quotes-list">
+	{{range .Quotes}}
+	<article class="quote">
+		<p class="date"><a href="/quotes/{{.ID}}">{{dateFmt .Date}}</a></p>
+		{{with .Context}}<p class="context" dir="auto">{{.}}</p>{{end}}
+		{{template "lines" .Lines}}
+	</article>
+	{{else}}
+	<p class="empty">no quotes yet. <a href="/quotes/new">add the first one</a>.</p>
+	{{end}}
+
+	{{if or .HasNewer .HasOlder}}
+	<nav class="pager">
+		{{if .HasNewer}}<a class="btn" href="/?page={{.Prev}}"
+			hx-get="/?page={{.Prev}}" hx-target="#quotes-list" hx-swap="outerHTML" hx-push-url="true">← newer</a>{{end}}
+		{{if .HasOlder}}<a class="btn" href="/?page={{.Next}}"
+			hx-get="/?page={{.Next}}" hx-target="#quotes-list" hx-swap="outerHTML" hx-push-url="true">older →</a>{{end}}
+	</nav>
+	{{end}}
+</div>
+{{end}}

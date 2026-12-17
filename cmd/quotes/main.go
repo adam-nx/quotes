@@ -1,4 +1,3 @@
-// quotes: a small family web app to store funny quotes from the kids.
 package main
 
 import (
@@ -7,6 +6,7 @@ import (
 	"os"
 
 	"quotes/internal/store"
+	"quotes/internal/web"
 )
 
 func main() {
@@ -20,11 +20,10 @@ func main() {
 	}
 	defer st.Close()
 
-	// placeholder handler until the web layer lands (build step 2)
-	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		w.Write([]byte("quotes — scaffold ok\n"))
-	})
+	srv, err := web.New(st)
+	if err != nil {
+		log.Fatalf("web: %v", err)
+	}
 
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -32,5 +31,5 @@ func main() {
 	}
 	addr := ":" + port
 	log.Printf("quotes listening on %s", addr)
-	log.Fatal(http.ListenAndServe(addr, nil))
+	log.Fatal(http.ListenAndServe(addr, srv.Routes()))
 }

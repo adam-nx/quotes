@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>quotes</title>
+	<link rel="stylesheet" href="/static/style.css">
+	<script src="/static/htmx.min.js" defer></script>
+	<script src="/static/app.js" defer></script>
+</head>
+<body>
+	<header class="topbar">
+		<a class="brand" href="/">quotes</a>
+		<label class="user-picker">adding as
+			<select id="user-select" title="who's adding?">
+				{{range .Users}}<option value="{{.}}"{{if eq . $.User}} selected{{end}}>{{.}}</option>{{end}}
+			</select>
+		</label>
+	</header>
+	<main class="wrap">
+		{{template "content" .}}
+	</main>
+</body>
+</html>

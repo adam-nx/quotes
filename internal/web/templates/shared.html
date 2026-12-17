@@ -1,0 +1,20 @@
+{{/* shared partials, included in every template set */}}
+
+{{define "lines"}}
+{{range .}}<p class="line"><span class="speaker" dir="auto">{{.Speaker}}</span><span class="sep">: </span><span class="text" dir="auto">{{.Text}}</span></p>
+{{else}}<p class="line muted">(empty)</p>
+{{end}}
+{{end}}
+
+{{define "linerow"}}
+<div class="line-row">
+	<select class="speaker-select" name="speaker_{{.Idx}}" dir="auto" required>
+		<option value="">— who? —</option>
+		{{range .Speakers}}<option value="{{.Name}}"{{if eq .Name $.Speaker}} selected{{end}}>{{.Name}}</option>{{end}}
+		<option value="__new__">+ new speaker…</option>
+	</select>
+	<input class="speaker-new" name="speaker_new_{{.Idx}}" dir="auto" placeholder="new speaker name" hidden>
+	<input class="line-text" name="text_{{.Idx}}" dir="auto" placeholder="what did they say?" value="{{.Text}}" required>
+	<button type="button" class="remove" aria-label="remove this line">✕</button>
+</div>
+{{end}}
