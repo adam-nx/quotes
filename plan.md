@@ -203,7 +203,13 @@ milestone `.text` to ~1.7 (not body-wide).
    right-alignment" section with the new facts
    (done 2026-12-17: commits d88259c (heDir fix) + 69c5747 (page-head
    spacing) pushed to master; agents.md updated (heDir section + spacing
-   note). coolify redeploy + prod verification follow.)
+   note). coolify deploy `i2w2ytuhmedvpvqiqis4hldz` on 82bcf5b finished
+   in 56s, healthy. prod verified: `/healthz` 200, http→https 302,
+   `GET /api/quotes` valid json (total 209), he cards on `/quotes` carry
+   `dir="rtl" lang="he"` (9 on page 1) while english cards don't, served
+   style.css has the `.page-head` `margin-bottom: 1rem`. remaining: the
+   human eyeballs — he-card rendering (step 4) + list-page spacing on
+   mobile/desktop.)
 
 ## testing / acceptance
 
