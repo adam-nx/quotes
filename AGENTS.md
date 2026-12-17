@@ -47,21 +47,23 @@ AGENTS.md  plan.md  README.md
 
 ## running locally & cleanup discipline
 
-- **dev server port: 8099** — `8080` is already taken on this host by another
-  service (bit us during the step-5 smoke test). always run dev/smoke servers
-  on `PORT=8099`, and **kill the server + remove its temp db before ending a
-  session** — leftover servers on this host caused port collisions before
-  (`go run` leaves a child binary behind, kill that too).
-  **with several agents on the repo, 8099 itself can be taken by another
-  agent's live dev server** (bit us during the flagged-index smoke: the
-  seeds went into the other agent's db and its id-1 quote had to be
-  restored by hand). before starting one, check `ss -ltnp | grep 8099` —
-  if it's held, use `PORT=8101` and a fresh db; before curling a dev
-  port, verify the responder is *yours* (`ls -l /proc/<pid>/exe`), and
-  never kill a dev pid you didn't verify by exe path.
-- run locally: `QUOTES_DB=/tmp/opencode/quotes-dev.db PORT=8099 go run ./cmd/quotes`
+- **dev server port: pick a free one in a high range** — never a fixed
+  port. `8080` is taken on this host by another service, and the old fixed
+  choice (`8099`) bit us twice: a leftover server collided during a smoke
+  test, and with several agents on the repo another agent's live dev
+  server held `8099` while the flagged-index smoke ran — the seeds went
+  into **their** db and its id-1 quote had to be restored by hand. so:
+  1. pick a random port in **8123–8999**: `shuf -i 8123-8999 -n 1`
+  2. verify it's free: `ss -ltnp | grep <port>` — empty output means free
+  3. run with `PORT=<port>` and a fresh db (`/tmp/opencode/quotes-*.db`)
+  and always **kill the server + remove its temp db before ending a
+  session** (`go run` leaves a child binary behind, kill that too).
+  before curling a dev port, verify the responder is *yours*
+  (`ls -l /proc/<pid>/exe`), and never kill a dev pid you didn't verify
+  by exe path.
+- run locally: `QUOTES_DB=/tmp/opencode/quotes-dev.db PORT=<picked> go run ./cmd/quotes`
   (db file defaults to `./quotes.db`).
-- smoke: `curl -s localhost:8099/healthz`, create via form post to
+- smoke: `curl -s localhost:<picked>/healthz`, create via form post to
   `/quotes/new`, watch the redirect to `/quotes/{id}`.
 - keep `/tmp/opencode` clean of stale `quotes-*` files, temp dbs and binaries.
 
@@ -311,15 +313,16 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   (/tom, /louis) link "milestones →" to their own milestones page; back
   links: kid pages "← milestones · all quotes", the chooser "← all
   quotes".
-- **tap-to-edit + copy button** (step 8): quote cards on the list, kid pages
-  and landing carry **`data-id`** and open **`/quotes/{id}/edit`** when tapped
+- **tap-to-view + copy button** (step 8, retargeted 2026-12-17 — was
+  tap-to-`/edit`): quote cards on the list, kid pages and landing carry
+  **`data-id`** and open **`/quotes/{id}`** (the quote view) when tapped
   — `static/app.js` has a delegated **document-level** click handler on
   `.quote[data-id]` (document level so htmx-swapped list fragments get it
-  too); it **bails on clicks inside `a`/`button`** (the date link still goes
-  to the quote view) and on **non-collapsed text selections**
-  (`window.getSelection().isCollapsed`). the quote page card and milestone
-  cards have **no `data-id`** — no tap there (`.quote[data-id]` also gives
-  tappable cards `cursor: pointer` in css without touching milestones).
+  too); it **bails on clicks inside `a`/`button`** and on **non-collapsed
+  text selections** (`window.getSelection().isCollapsed`). the quote page
+  card and milestone cards have **no `data-id`** — no tap there
+  (`.quote[data-id]` also gives tappable cards `cursor: pointer` in css
+  without touching milestones).
 - **copy payload travels in a `data-copy` attribute rendered server-side**:
   the `copybtn` partial in `shared.html` is an icon-only svg button
   (**`aria-label="copy quote"` + `title`**, no text) rendered once per card
@@ -494,10 +497,11 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
 
 - **docker is root-only** — adam is not in the `docker` group and sudo needs a
   password, so agents can't run `docker` directly. adam runs it, or wraps a
-  sudo script. local image test pattern:
+  sudo script. local image test pattern (host port: pick a free high-range
+  one, same as dev servers — see "running locally"):
   `docker build -t quotes:local .` → `docker run -d --name quotes-smoke
-  -p 8099:8080 -v /tmp/opencode/quotes-docker-test:/data quotes:local` →
-  curl `localhost:8099` (host port) → `docker rm -f quotes-smoke` + remove
+  -p <picked>:8080 -v /tmp/opencode/quotes-docker-test:/data quotes:local` →
+  curl `localhost:<picked>` (host port) → `docker rm -f quotes-smoke` + remove
   the test dir.
 - `Dockerfile`: multi-stage. build stage `golang:1.26-alpine` (go.mod
   requires go 1.26), `CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"` →
@@ -559,8 +563,10 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
 
 ## gotchas (quick list)
 
-- **port 8080 is taken** on this host — dev/smoke servers run on **8099**;
-  kill them + remove temp dbs before ending a session.
+- **port 8080 is taken** on this host, and with several agents around a
+  fixed dev port collides — **pick a free high-range port** (8123–8999,
+  check `ss` first); kill your server + remove temp dbs before ending a
+  session.
 - **`store.Open("")` → in-memory db, not a file** — the `./quotes.db`
   default lives in `cmd/quotes/main.go` (which reads `QUOTES_DB`), not in
   the store. a throwaway helper program that does
