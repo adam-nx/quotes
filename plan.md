@@ -106,7 +106,7 @@ following the existing pattern used by jellyfin/shelfmark/books (trusted https a
 2. [x] web: list, add, edit, delete (htmx) + basic css
 3. [x] filters + fts5 search
 4. [x] revisions + history/diff view
-5. [ ] json api + dedupe + `/healthz` (`/healthz` already exists from step 2)
+5. [x] json api + dedupe + `/healthz` (`/healthz` already exists from step 2)
 6. [ ] dockerfile, test locally
 7. [ ] coolify deploy + dns/cert verification
 8. [ ] import existing quotes through the api (llm-assisted)
@@ -131,7 +131,7 @@ following the existing pattern used by jellyfin/shelfmark/books (trusted https a
 
 ## status / working notes
 
-updated 2026-12-17 — steps 1–4 done, all committed.
+updated 2026-12-17 — steps 1–5 done, all committed.
 
 ### toolchain & commands (this host)
 
@@ -179,7 +179,16 @@ updated 2026-12-17 — steps 1–4 done, all committed.
 - tests: `TestListRevisions` (order, users, snapshot round-trip), `diff_test.go` (changed/added/removed/identical/missing-side), web `TestQuotePageHistory` (create as natalie + edit as adam via cookie, assert diff markup).
 - curl smoke: create → edit → `/quotes/1` shows "adam edited this quote" with the three-change diff above "natalie added this quote".
 
+### step 5 — json api + dedupe (done)
+
+- handlers in `internal/web/api.go`, routes next to the ui ones: `GET /api/speakers`, `GET|POST /api/quotes`, `GET|PUT|DELETE /api/quotes/{id}` (`/healthz` existed since step 2). all responses json; errors are `{"error": "…"}` with a real status (400 bad json/params, 422 validation, 404, 500).
+- `POST /api/quotes` accepts **one object or an array**. all items are validated before anything is written — one bad item fails the whole request with its index (`quotes[1]: date is required`) and nothing half-lands (retested: total unchanged after a failed chunk). response `{"created": […], "skipped": […]}` — 201 when anything was created, 200 when everything was skipped. unknown speakers auto-created; `user` field wins when it names a real user, else the `user` cookie, else adam.
+- **dedupe**: migration `003_dedupe.sql` adds `quotes.content_hash` (sha256 over the normalized snapshot json — date + context + lines, whitespace trimmed, positions renumbered) + index. `store.FindDuplicate` is the lookup; create/update both (re)write the hash so it can't drift. rows from before the column get backfilled on every open (idempotent, indexed no-op) — tested by wiping hashes on a file db and reopening. `?dedupe=true` skips exact duplicates (also catches repeats *within* one chunk, since earlier creates are visible to later lookups); without the flag duplicates are allowed.
+- `GET /api/quotes?speaker=&from=&to=&q=&limit=&offset=` → `{total, limit, offset, quotes}` (limit default 50, capped 200; from/to validated as yyyy-mm-dd; bad params → 400, not silently ignored). search hits the same fts5 trigram index as the ui, so `q=רמיקוב` works from curl too.
+- store: `Validate` exported (same rules as the write path) so the api can answer 422 before writing.
+- tests: `internal/store/dedupe_test.go` (duplicate / padded-whitespace / changed text / changed date+context, update re-hash, backfill-on-reopen), `internal/web/api_test.go` (single + bulk create, dedupe skip incl. mixed chunk, validation + chunk atomicity, list/filters/paging/bad params, speakers, put/delete/404s, user resolution body→cookie→adam).
+- curl smoke test done (port 8099 — 8080 was taken): single create → 201, bulk create → 201, same bulk with `?dedupe=true` → 200 all skipped, list + search (`q=רמיקוב`) + speaker + date filters, get/put/delete/404, `/api/speakers`, validation → 422. server killed, temp db removed.
+
 ### notes for later steps
 
-- step 5 (json api): `store.Filter` + `ListQuotes`/`CountQuotes` already do everything `/api/quotes?speaker=&from=&to=&q=` needs.
 - step 6 (dockerfile): build with `CGO_ENABLED=0` (sqlite driver is pure go); binary listens on `$PORT`.

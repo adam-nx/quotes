@@ -65,6 +65,10 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	if err := s.backfillHashes(); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("backfill content hashes: %w", err)
+	}
 	if err := s.seed(); err != nil {
 		db.Close()
 		return nil, err

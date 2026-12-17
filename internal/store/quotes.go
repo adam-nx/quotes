@@ -46,6 +46,11 @@ func (q *Quote) validate() error {
 	return nil
 }
 
+// Validate reports whether a quote payload is well-formed (the same check
+// the write methods run). Exported for the json api, which wants to answer
+// 422 before touching a write path.
+func Validate(q *Quote) error { return q.validate() }
+
 // normalize cleans up user input: trimmed context, trimmed speakers/text and
 // positions renumbered 0..n-1.
 func (q *Quote) normalize() {
@@ -73,6 +78,10 @@ func (s *Store) CreateQuote(q *Quote, user string) error {
 	}
 	q.normalize()
 	ts := now()
+	hash, err := quoteHash(q)
+	if err != nil {
+		return err
+	}
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -80,8 +89,9 @@ func (s *Store) CreateQuote(q *Quote, user string) error {
 	defer tx.Rollback()
 
 	res, err := tx.Exec(
-		`INSERT INTO quotes (quote_date, context, created_at, updated_at) VALUES (?, ?, ?, ?)`,
-		q.Date, nullContext(q.Context), ts, ts,
+		`INSERT INTO quotes (quote_date, context, content_hash, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?)`,
+		q.Date, nullContext(q.Context), hash, ts, ts,
 	)
 	if err != nil {
 		return err
@@ -114,6 +124,10 @@ func (s *Store) UpdateQuote(q *Quote, user string) error {
 		return err
 	}
 	q.normalize()
+	hash, err := quoteHash(q)
+	if err != nil {
+		return err
+	}
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -128,8 +142,8 @@ func (s *Store) UpdateQuote(q *Quote, user string) error {
 		return err
 	}
 	res, err := tx.Exec(
-		`UPDATE quotes SET quote_date = ?, context = ?, updated_at = ? WHERE id = ?`,
-		q.Date, nullContext(q.Context), now(), q.ID,
+		`UPDATE quotes SET quote_date = ?, context = ?, content_hash = ?, updated_at = ? WHERE id = ?`,
+		q.Date, nullContext(q.Context), hash, now(), q.ID,
 	)
 	if err != nil {
 		return err

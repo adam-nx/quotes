@@ -59,6 +59,13 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /quotes/{id}/edit", s.handleEdit)
 	mux.HandleFunc("POST /quotes/{id}/edit", s.handleUpdate)
 	mux.HandleFunc("POST /quotes/{id}/delete", s.handleDelete)
+	// json api for scripts + the llm import (no auth — vpn only)
+	mux.HandleFunc("GET /api/speakers", s.apiSpeakers)
+	mux.HandleFunc("GET /api/quotes", s.apiListQuotes)
+	mux.HandleFunc("POST /api/quotes", s.apiCreateQuotes)
+	mux.HandleFunc("GET /api/quotes/{id}", s.apiGetQuote)
+	mux.HandleFunc("PUT /api/quotes/{id}", s.apiUpdateQuote)
+	mux.HandleFunc("DELETE /api/quotes/{id}", s.apiDeleteQuote)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "ok\n")
 	})
