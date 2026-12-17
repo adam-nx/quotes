@@ -137,9 +137,10 @@ updated 2026-12-17 — steps 1–5 done, all committed.
 
 - go lives at `~/sdk/go/bin` (go 1.27.5) and is **not on the default path**: prefix commands with `export PATH=$HOME/sdk/go/bin:$PATH`.
 - build: `go build ./...` · tests: `go test ./... -count=1` · fmt check: `gofmt -l .` · vet: `go vet ./...`.
-- run locally: `QUOTES_DB=/tmp/opencode/quotes-dev.db PORT=8080 go run ./cmd/quotes` (db file defaults to `./quotes.db`).
-- smoke: `curl -s localhost:8080/healthz`, create via form post to `/quotes/new`, watch the redirect to `/quotes/{id}`.
-- **cleanup when work is done**: kill any dev/smoke servers left running from this session (`ps aux | grep quotes`, `ss -tlnp` for the port) and remove their temp dbs/binaries under `/tmp/opencode`. leftover servers on this host caused port collisions before — check before picking a smoke-test port.
+- **dev server port: 8099** — `8080` is already taken on this host by another service (bit us during the step-5 smoke test). always run dev/smoke servers on `PORT=8099`, and **kill the server + remove its temp db before ending a session** — leftover servers on this host caused port collisions before.
+- run locally: `QUOTES_DB=/tmp/opencode/quotes-dev.db PORT=8099 go run ./cmd/quotes` (db file defaults to `./quotes.db`).
+- smoke: `curl -s localhost:8099/healthz`, create via form post to `/quotes/new`, watch the redirect to `/quotes/{id}`.
+- **cleanup when work is done**: kill any dev/smoke servers left running from this session (`ps aux | grep quotes`, `ss -tlnp` for the port — `go run` leaves a child binary behind, kill that too) and remove their temp dbs/binaries under `/tmp/opencode` (stale `quotes-*` files from earlier steps were cleared 2026-12-17; keep it that way).
 
 ### step 1 — store (done)
 
