@@ -109,7 +109,7 @@ following the existing pattern used by jellyfin/shelfmark/books (trusted https a
 5. [x] json api + dedupe + `/healthz` (`/healthz` already exists from step 2)
 6. [x] dockerfile, test locally
 7. [x] coolify deploy + dns/cert verification
-8. [ ] import existing quotes through the api (llm-assisted)
+8. [x] import existing quotes through the api (llm-assisted)
 
 ## testing / acceptance
 
@@ -132,7 +132,7 @@ following the existing pattern used by jellyfin/shelfmark/books (trusted https a
 
 ## status / working notes
 
-updated 2026-12-17 — steps 1–7 done, all committed and pushed to `github.com/adam-nx/quotes`; deployed at **https://quotes.adam-nx.uk/** (lan/tailnet only). **next: step 8 (import existing quotes through the api, llm-assisted)**.
+updated 2026-12-17 — steps 1–8 done, all committed and pushed to `github.com/adam-nx/quotes`; deployed at **https://quotes.adam-nx.uk/** (lan/tailnet only).
 
 ### toolchain & commands (this host)
 
@@ -208,6 +208,13 @@ updated 2026-12-17 — steps 1–7 done, all committed and pushed to `github.com
 - persistent storage via `manage_storage action=create` with **`type: "file"`** (not persistent volume) + `fs_path: /home/adam/Dropbox/quotes`, `mount_path: /data`, `is_directory: true`; note `type: "file"` rejects a `name` field.
 - first deploy (ef3cc35): built in **47 s**, healthy. verification: `/healthz` 200, `GET /api/quotes` valid json, http→https 302, letsencrypt cert **CN=quotes.adam-nx.uk** (dns-01, issued even while local dns was still stale — it doesn't need the a record to answer), and `~/Dropbox/quotes/quotes.db` created in the bind, owned `1000:1000`.
 - dns path gotchas for next time: (1) only one record was needed thanks to the `*.home.adam-nx.uk` wildcard; (2) the first record adam added was **cloudflare-proxied (orange)** — resolves to 104.x/172.x edge IPs, unroutable to a lan origin and wrong for the private-access boundary; must be **dns-only (grey)**; (3) the fritz!box served stale **negative cache** for ~30 min (cloudflare SOA minimum = 1800) — proved by comparing zone serials in the cached SOA — so local resolution lagged public dns. none of these were app problems.
+
+### step 8 — import existing quotes (done)
+
+- sources: `~/Dropbox/quotes/File 17-12-2026, 15 51 11.txt` (louis) + `Tom.zip` → `Tom/Tom.md` (tom). milestone/firsts lists at the top of both files were **skipped** (not quotes); only conversational entries imported.
+- decisions: speaker variants merged (Tom→תום, Louis→לואי, Adam/אדם→אבא, Lauren/לורן/אמא/Mummy/narrator→אמא, new speakers auto-created: סבתא, יסמין). date typos fixed heuristically (dd/mm/yyyy → ISO; `27/10/2027`→2026-10-27, `/07/2024`→2024-07-01).
+- parsing: multiline/english lines in Tom.md (content outside the rtl divs) and speaker addressees folded into line text (`(לאבא) …`); narrator notes/stage directions kept as parenthesized lines; word-lists ("מילים מצחיקות של לואי") imported as their own quotes with the list as a line. narrative-only anecdotes kept with the story in `context` and the key phrase extracted as the child's line.
+- imported **209 quotes** (125 tom + 84 louis) in 30-item chunks to `POST /api/quotes?dedupe=true`; verified: total 209, re-post idempotent (all skipped), hebrew fts finds nikud-differing text (רמיקוב→רמיקוּבּ), speaker+date filters work. import json kept nowhere — content lives in the db; sources remain in `~/Dropbox/quotes`.
 
 ### notes for later steps
 
