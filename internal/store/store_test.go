@@ -191,6 +191,68 @@ func TestUpdateQuoteNotFound(t *testing.T) {
 	}
 }
 
+func TestListRevisions(t *testing.T) {
+	st := openTestStore(t)
+	in := exampleQuote()
+	if err := st.CreateQuote(&in, "adam"); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	in.Date = "2025-12-13"
+	in.Context = ""
+	in.Lines = in.Lines[:2]
+	in.Lines[1].Text = "כן"
+	if err := st.UpdateQuote(&in, "natalie"); err != nil {
+		t.Fatalf("update: %v", err)
+	}
+
+	revs, err := st.ListRevisions(in.ID)
+	if err != nil {
+		t.Fatalf("list revisions: %v", err)
+	}
+	if len(revs) != 2 {
+		t.Fatalf("expected 2 revisions, got %d", len(revs))
+	}
+	// newest first
+	up, cr := revs[0], revs[1]
+	if up.Kind != "update" || cr.Kind != "create" {
+		t.Fatalf("order wrong: %s before %s", up.Kind, cr.Kind)
+	}
+	// update: full snapshots on both sides
+	if up.User != "natalie" || up.Before == nil || up.After == nil {
+		t.Fatalf("update revision = %+v", up)
+	}
+	if up.Before.Date != "2025-12-12" || up.After.Date != "2025-12-13" {
+		t.Errorf("date snapshots wrong: %q → %q", up.Before.Date, up.After.Date)
+	}
+	if up.Before.Context != "(משחקים רמיקוב)" || up.After.Context != "" {
+		t.Errorf("context snapshots wrong: %q → %q", up.Before.Context, up.After.Context)
+	}
+	if len(up.Before.Lines) != 4 || len(up.After.Lines) != 2 {
+		t.Errorf("line snapshots wrong: %d → %d", len(up.Before.Lines), len(up.After.Lines))
+	}
+	if up.After.Lines[1].Text != "כן" {
+		t.Errorf("after snapshot line 2 = %+v", up.After.Lines[1])
+	}
+	// create: after only
+	if cr.User != "adam" || cr.Before != nil || cr.After == nil {
+		t.Fatalf("create revision = %+v", cr)
+	}
+	if cr.After.Date != "2025-12-12" || len(cr.After.Lines) != 4 {
+		t.Errorf("create snapshot wrong: %+v", cr.After)
+	}
+}
+
+func TestListRevisionsEmpty(t *testing.T) {
+	st := openTestStore(t)
+	revs, err := st.ListRevisions(42)
+	if err != nil {
+		t.Fatalf("list revisions: %v", err)
+	}
+	if len(revs) != 0 {
+		t.Errorf("unknown quote should have no revisions, got %d", len(revs))
+	}
+}
+
 func TestDeleteQuoteKeepsRevision(t *testing.T) {
 	st := openTestStore(t)
 	in := exampleQuote()

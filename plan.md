@@ -105,7 +105,7 @@ following the existing pattern used by jellyfin/shelfmark/books (trusted https a
 1. [x] scaffold: go module, store + schema + migrations, seed users/speakers
 2. [x] web: list, add, edit, delete (htmx) + basic css
 3. [x] filters + fts5 search
-4. [ ] revisions + history/diff view
+4. [x] revisions + history/diff view
 5. [ ] json api + dedupe + `/healthz` (`/healthz` already exists from step 2)
 6. [ ] dockerfile, test locally
 7. [ ] coolify deploy + dns/cert verification
@@ -131,7 +131,7 @@ following the existing pattern used by jellyfin/shelfmark/books (trusted https a
 
 ## status / working notes
 
-updated 2026-12-17 — steps 1–3 done, all committed.
+updated 2026-12-17 — steps 1–4 done, all committed.
 
 ### toolchain & commands (this host)
 
@@ -169,8 +169,16 @@ updated 2026-12-17 — steps 1–3 done, all committed.
 - web tests (`internal/web/web_test.go`, httptest + in-memory store): empty state, list rendering incl. hebrew, create flow with inline new-speaker, validation error keeps input, update+delete, htmx fragment, pagination links, 404s, healthz, user cookie.
 - curl smoke test done: create → 303 → quote page renders like the prompt.md example; delete → 303 → `/`; static assets serve with correct content types.
 
+### step 4 — revisions + history/diff view (done)
+
+- `store.Snapshot` (exported, was the unexported `snapshotJSON`) is the full before/after content stored in `revisions`; `ListRevisions(quoteID)` returns history newest first (`changed_at DESC, id DESC` — the id tiebreak matters because revisions created in the same second share a timestamp).
+- `store.DiffSnapshots(before, after)` computes the field-level diff: `date` + `context` compared directly (empty→value = added, value→empty = removed), lines compared positionally (1-based labels `line 1`, `line 2`…, rendered as `speaker: text`); returns nil when either side is missing (create/delete revisions) and empty when nothing changed.
+- quote page (`/quotes/{id}`): collapsible `<details class="history">` under the quote — one row per revision with user, kind ("added this quote" / "edited this quote"), time (`2 jan 2006, 15:04 utc`), and the diff: `<del>` before → `<ins>` after, both `dir="auto"`, dates rendered with the same `dateFmt` as the quote header. create revisions show just the meta line; delete revisions can't appear (the quote 404s) but stay recoverable from the db.
+- css: warm palette diffs — struck text on soft red, added text on soft sage, revision rows separated by hairlines.
+- tests: `TestListRevisions` (order, users, snapshot round-trip), `diff_test.go` (changed/added/removed/identical/missing-side), web `TestQuotePageHistory` (create as natalie + edit as adam via cookie, assert diff markup).
+- curl smoke: create → edit → `/quotes/1` shows "adam edited this quote" with the three-change diff above "natalie added this quote".
+
 ### notes for later steps
 
-- step 4 (history): `revisions` rows already store before/after json; ui needs a field-level diff render on the quote page.
 - step 5 (json api): `store.Filter` + `ListQuotes`/`CountQuotes` already do everything `/api/quotes?speaker=&from=&to=&q=` needs.
 - step 6 (dockerfile): build with `CGO_ENABLED=0` (sqlite driver is pure go); binary listens on `$PORT`.

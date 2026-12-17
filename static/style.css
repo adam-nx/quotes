@@ -302,6 +302,93 @@ fieldset.lines-field legend {
 	border-radius: 8px;
 }
 
+/* change history */
+
+.history {
+	margin: 0 0 1rem;
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	background: var(--card);
+	padding: 0.6rem 1.1rem;
+}
+
+.history summary {
+	cursor: pointer;
+	font-weight: 600;
+	font-size: 0.95rem;
+	color: var(--muted);
+}
+
+.history[open] summary {
+	margin-bottom: 0.4rem;
+}
+
+.revisions {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.revision {
+	padding: 0.5rem 0;
+	border-top: 1px solid var(--border);
+}
+
+.revision:first-child {
+	border-top: none;
+	padding-top: 0.25rem;
+}
+
+.rev-meta {
+	margin: 0;
+	font-size: 0.9rem;
+	color: var(--muted);
+}
+
+.rev-user {
+	font-weight: 600;
+	color: var(--ink);
+}
+
+.diff {
+	list-style: none;
+	margin: 0.3rem 0 0;
+	padding: 0;
+	font-size: 0.95rem;
+}
+
+.change {
+	margin: 0.25rem 0;
+	padding-left: 0.7rem;
+	border-left: 2px solid var(--border);
+	overflow-wrap: anywhere;
+}
+
+.change .field {
+	font-size: 0.85rem;
+	color: var(--muted);
+	margin-inline-end: 0.25rem;
+}
+
+.change .arrow {
+	color: var(--muted);
+}
+
+.diff del {
+	text-decoration: line-through;
+	color: var(--muted);
+	background: #f4e7e2;
+	border-radius: 4px;
+	padding: 0 0.25rem;
+}
+
+.diff ins {
+	text-decoration: none;
+	background: #e6eddc;
+	border-radius: 4px;
+	padding: 0 0.25rem;
+}
+
 @media (min-width: 700px) {
 	html {
 		font-size: 18px;

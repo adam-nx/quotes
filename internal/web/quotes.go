@@ -45,9 +45,18 @@ type listView struct {
 	Filters  filtersView
 }
 
+// revisionView is one entry in a quote's change history.
+type revisionView struct {
+	Kind    string // "added this quote", "edited this quote", …
+	User    string
+	Time    string
+	Changes []store.Change
+}
+
 type quoteView struct {
 	baseView
-	Quote store.Quote
+	Quote     store.Quote
+	Revisions []revisionView
 }
 
 // formRow is one line row in the quote form.
@@ -200,7 +209,8 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, fmt.Sprintf("/quotes/%d", in.ID), http.StatusSeeOther)
 }
 
-// handleQuote shows one quote rendered like the prompt.md example.
+// handleQuote shows one quote rendered like the prompt.md example, plus its
+// change history (who, when, field-level diff).
 func (s *Server) handleQuote(w http.ResponseWriter, r *http.Request) {
 	id, err := pathID(r)
 	if err != nil {
@@ -216,7 +226,43 @@ func (s *Server) handleQuote(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	s.render(w, http.StatusOK, "quote", "layout.html", quoteView{newBase(r), q})
+	history, err := s.historyFor(id)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	s.render(w, http.StatusOK, "quote", "layout.html", quoteView{newBase(r), q, history})
+}
+
+// historyFor builds the change-history view models for a quote, newest first.
+func (s *Server) historyFor(id int64) ([]revisionView, error) {
+	revs, err := s.store.ListRevisions(id)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]revisionView, len(revs))
+	for i, rev := range revs {
+		out[i] = revisionView{
+			Kind:    kindLabel(rev.Kind),
+			User:    rev.User,
+			Time:    formatTime(rev.ChangedAt),
+			Changes: store.DiffSnapshots(rev.Before, rev.After),
+		}
+	}
+	return out, nil
+}
+
+// kindLabel names a revision kind for the history list.
+func kindLabel(kind string) string {
+	switch kind {
+	case "create":
+		return "added this quote"
+	case "update":
+		return "edited this quote"
+	case "delete":
+		return "deleted this quote"
+	}
+	return kind
 }
 
 // handleEdit shows the edit form pre-filled with the quote.

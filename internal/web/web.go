@@ -116,6 +116,17 @@ func formatDate(iso string) string {
 	)
 }
 
+// formatTime renders a stored timestamp like "17 dec 2026, 14:32 utc".
+// Revisions are stored in UTC and shown as-is — the timestamps are clues,
+// not legal records.
+func formatTime(rfc3339 string) string {
+	t, err := time.Parse(time.RFC3339, rfc3339)
+	if err != nil {
+		return rfc3339 // not a real timestamp; show it raw
+	}
+	return t.Format("2 jan 2006, 15:04") + " utc"
+}
+
 // ordinal is the english day suffix: 1st, 2nd, 3rd, 4th… 11th–13th.
 func ordinal(n int) string {
 	if n%100 >= 11 && n%100 <= 13 {

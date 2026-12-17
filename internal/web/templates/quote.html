@@ -11,5 +11,32 @@
 		</form>
 	</div>
 </article>
+
+<details class="history">
+	<summary>history</summary>
+	<ol class="revisions">
+		{{range .Revisions}}
+		<li class="revision">
+			<p class="rev-meta"><span class="rev-user">{{.User}}</span> {{.Kind}} · {{.Time}}</p>
+			{{if .Changes}}
+			<ul class="diff">
+				{{range .Changes}}
+				<li class="change change-{{.Kind}}">
+					<span class="field">{{.Field}}:</span>{{if eq .Field "date"}}
+					<del>{{dateFmt .Before}}</del> <span class="arrow">→</span> <ins>{{dateFmt .After}}</ins>
+					{{else if eq .Kind "added"}}<ins dir="auto">{{.After}}</ins>
+					{{else if eq .Kind "removed"}}<del dir="auto">{{.Before}}</del>
+					{{else}}<del dir="auto">{{.Before}}</del> <span class="arrow">→</span> <ins dir="auto">{{.After}}</ins>{{end}}
+				</li>
+				{{end}}
+			</ul>
+			{{end}}
+		</li>
+		{{else}}
+		<li class="muted">no changes yet</li>
+		{{end}}
+	</ol>
+</details>
+
 <p class="back"><a href="/">← all quotes</a></p>
 {{end}}

@@ -2,7 +2,6 @@ package store
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -64,22 +63,6 @@ func nullContext(c string) any {
 		return nil
 	}
 	return c
-}
-
-// snapshotJSON is the full content snapshot stored in revisions (create =
-// after only, delete = before only, update = both).
-type snapshotJSON struct {
-	Date    string `json:"date"`
-	Context string `json:"context,omitempty"`
-	Lines   []Line `json:"lines"`
-}
-
-func (q *Quote) snapshot() (string, error) {
-	b, err := json.Marshal(snapshotJSON{Date: q.Date, Context: q.Context, Lines: q.Lines})
-	if err != nil {
-		return "", err
-	}
-	return string(b), nil
 }
 
 // CreateQuote inserts a new quote (auto-creating unknown speakers) and records
@@ -266,17 +249,6 @@ func insertLines(tx *sql.Tx, q *Quote) error {
 		}
 	}
 	return nil
-}
-
-// insertRevision records a change in the history log.
-func insertRevision(tx *sql.Tx, quoteID int64, kind, user, before, after string) error {
-	beforeJSON, afterJSON := nullContext(before), nullContext(after)
-	_, err := tx.Exec(
-		`INSERT INTO revisions (quote_id, kind, user, before_json, after_json, changed_at)
-		 VALUES (?, ?, ?, ?, ?, ?)`,
-		quoteID, kind, user, beforeJSON, afterJSON, now(),
-	)
-	return err
 }
 
 // ftsBody is the text indexed for a quote: context, then every speaker name

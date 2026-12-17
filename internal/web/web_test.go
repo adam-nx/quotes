@@ -57,13 +57,16 @@ func getBody(t *testing.T, ts *httptest.Server, path string, headers map[string]
 	return res.StatusCode, string(body)
 }
 
-func postForm(t *testing.T, ts *httptest.Server, path string, form url.Values) (*http.Response, string) {
+func postForm(t *testing.T, ts *httptest.Server, path string, form url.Values, cookies ...*http.Cookie) (*http.Response, string) {
 	t.Helper()
 	req, err := http.NewRequest(http.MethodPost, ts.URL+path, strings.NewReader(form.Encode()))
 	if err != nil {
 		t.Fatalf("new request: %v", err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
 	res, err := noRedirect().Do(req)
 	if err != nil {
 		t.Fatalf("post %s: %v", path, err)
@@ -343,6 +346,57 @@ func TestHTMXFragmentWithFilters(t *testing.T) {
 	}
 	if !strings.Contains(body, "hello world") {
 		t.Errorf("fragment should show the search hit:\n%s", body)
+	}
+}
+
+func TestQuotePageHistory(t *testing.T) {
+	st, ts := newTestServer(t)
+	in := store.Quote{Date: "2025-12-12", Context: "(בבית)", Lines: []store.Line{
+		{Speaker: "סבא", Text: "original"},
+		{Speaker: "לואי", Text: "second"},
+	}}
+	if err := st.CreateQuote(&in, "adam"); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	// natalie edits: date and one line change, context cleared, line added
+	form := url.Values{}
+	form.Set("date", "2025-12-13")
+	form.Set("speaker_0", "סבא")
+	form.Set("text_0", "edited")
+	form.Set("speaker_1", "לואי")
+	form.Set("text_1", "second")
+	form.Set("speaker_2", "תום")
+	form.Set("text_2", "added line")
+	res, body := postForm(t, ts, "/quotes/1/edit", form, &http.Cookie{Name: "user", Value: "natalie"})
+	if res.StatusCode != http.StatusSeeOther {
+		t.Fatalf("POST edit = %d, body:\n%s", res.StatusCode, body)
+	}
+
+	code, body := getBody(t, ts, "/quotes/1", nil)
+	if code != http.StatusOK {
+		t.Fatalf("GET /quotes/1 = %d", code)
+	}
+	for _, want := range []string{
+		"<summary>history</summary>",
+		"added this quote",
+		"edited this quote",
+		`class="change change-changed"`,
+		`class="change change-added"`,
+		`class="change change-removed"`,
+		// field-level diff: old text struck, new text added
+		"<del>friday 12th december 2025</del>", "<ins>saturday 13th december 2025</ins>",
+		`<del dir="auto">(בבית)</del>`,
+		"<del dir=\"auto\">סבא: original</del>", "<ins dir=\"auto\">סבא: edited</ins>",
+		"<ins dir=\"auto\">תום: added line</ins>",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("history missing %q:\n%s", want, body)
+		}
+	}
+	// both users are stamped on their own revisions
+	if !strings.Contains(body, "natalie") || !strings.Contains(body, "adam") {
+		t.Errorf("history should name both users:\n%s", body)
 	}
 }
 
