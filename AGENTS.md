@@ -244,7 +244,10 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   will make it the current version"); bad/unknown rev or side → 404.
   version cards use the `.quote` card css (+ `heClass`/`heDir`) in a
   1-col grid, 2-col ≥700px. the report body is styled under `.report`
-  (gfm tables/heads/code, lowercase-english ui copy).
+  (gfm tables/heads/code, lowercase-english ui copy). the report itself is
+  written in **simplified technical english** (short sentences, one topic
+  per sentence, simple active verbs) — keep the `id N` / `ids N, N` /
+  `id N+N` mention shapes when editing it, those carry the edit links.
   **formatTime gotcha (fixed)**: its layout said `"2 jan 2006, 15:04"` —
   lowercase `jan` is *not* a Go time layout token, it's literal text, so
   every revision timestamp rendered "… jan 2026 …" regardless of month.

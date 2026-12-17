@@ -49,7 +49,7 @@ func TestQAPageReportRenders(t *testing.T) {
 	}
 	for _, want := range []string{
 		"<h1>qa report</h1>",
-		"<h2>totals</h2>",
+		"<h2>the numbers</h2>",
 		`<a href="/quotes/182/edit">id 182</a>`, // "id 182" mention
 		`<a href="/quotes/126/edit">id 126</a>+<a href="/quotes/127/edit">127</a>`, // the 126+127 chain
 		`<a href="/qa">qa report</a>`, // nav menu link
