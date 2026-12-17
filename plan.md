@@ -107,7 +107,7 @@ following the existing pattern used by jellyfin/shelfmark/books (trusted https a
 3. [x] filters + fts5 search
 4. [x] revisions + history/diff view
 5. [x] json api + dedupe + `/healthz` (`/healthz` already exists from step 2)
-6. [ ] dockerfile, test locally
+6. [x] dockerfile, test locally
 7. [ ] coolify deploy + dns/cert verification
 8. [ ] import existing quotes through the api (llm-assisted)
 
@@ -190,6 +190,13 @@ updated 2026-12-17 — steps 1–5 done, all committed.
 - tests: `internal/store/dedupe_test.go` (duplicate / padded-whitespace / changed text / changed date+context, update re-hash, backfill-on-reopen), `internal/web/api_test.go` (single + bulk create, dedupe skip incl. mixed chunk, validation + chunk atomicity, list/filters/paging/bad params, speakers, put/delete/404s, user resolution body→cookie→adam).
 - curl smoke test done (port 8099 — 8080 was taken): single create → 201, bulk create → 201, same bulk with `?dedupe=true` → 200 all skipped, list + search (`q=רמיקוב`) + speaker + date filters, get/put/delete/404, `/api/speakers`, validation → 422. server killed, temp db removed.
 
+### step 6 — dockerfile + local docker test (done)
+
+- `Dockerfile`: multi-stage. build stage `golang:1.26-alpine` (bumped from the 1.24 sketched above — go.mod requires go 1.26), `CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"` → static stripped binary, ~14 mb. runtime stage `alpine:3.21`, non-root user **uid 1000** (matches host adam, so the dropbox bind at `/data` is writable), `QUOTES_DB=/data/quotes.db`, `EXPOSE 8080`, container `HEALTHCHECK` (busybox wget → `/healthz`).
+- `.dockerignore` keeps `.git`, local dbs and logs out of the build context.
+- verified two ways: (1) same-flags static binary built on the host and smoke-tested on port 8099 (healthz, api create/search/filters/delete, ui pages, static assets, dedupe skip); (2) real `docker build` + `docker run` by adam (docker on this host is root-only — adam isn't in the docker group): image healthy, api create 201, hebrew fts search hit, quote page renders, `quotes.db` appears in the host bind owned `1000:1000`, clean logs.
+- gotcha: pasting a multiline `curl -d '…json…'` into a terminal puts raw newlines inside json strings → `{"error":"invalid quote: invalid character '\n' in string literal"}`. paste artifact, not an app bug — keep json bodies on one line when testing by hand.
+
 ### notes for later steps
 
-- step 6 (dockerfile): build with `CGO_ENABLED=0` (sqlite driver is pure go); binary listens on `$PORT`.
+- step 7 (coolify): dockerfile build works as-is; app listens on `$PORT` (coolify sets it), persistent bind `/home/adam/Dropbox/quotes` → `/data`.
