@@ -1,0 +1,27 @@
+{{/* milestones, journal layout: big year headings with a compact dated log
+      under each — like a changelog of growing up. */}}
+{{define "content"}}
+<div class="page-head">
+	<div class="page-head-title">
+		<h1>{{.Kid}}</h1>
+		<a class="muted" href="/milestones/{{.Other}}?v={{.Variant}}">{{.Other}} →</a>
+	</div>
+</div>
+{{template "msswitcher" .}}
+{{if .Years}}
+{{range .Years}}
+<section class="jr-year">
+	<h2 class="jr-heading">{{.Year}}</h2>
+	{{range .Entries}}
+	<div class="jr-row{{heClass .Milestone}}"{{heDir .Milestone}}>
+		<p class="jr-when" dir="ltr"><span class="jr-date">{{if .Approx}}~ {{dateFmtMY .Date}}{{else}}{{dateFmtShort .Date}}{{end}}</span>{{with .Age}}<span class="age-chip">{{.}}</span>{{end}}</p>
+		<p class="jr-text" dir="auto">{{.Text}}</p>
+	</div>
+	{{end}}
+</section>
+{{end}}
+{{else}}
+<p class="empty">no milestones for {{.Kid}} yet.</p>
+{{end}}
+<p class="back"><a href="/milestones">← milestones</a> · <a href="/quotes">all quotes</a></p>
+{{end}}

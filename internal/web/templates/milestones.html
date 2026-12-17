@@ -1,17 +1,14 @@
 {{define "content"}}
 <h1>milestones</h1>
-{{range .Sections}}
-<section class="kid" id="{{.Kid}}">
-	<h2>{{.Title}}</h2>
-	{{range .Milestones}}
-	<article class="quote{{heClass .}}"{{heDir .}}>
-		<p class="date">{{if .Approx}}around {{dateFmtMonth .Date}}{{else}}{{dateFmt .Date}}{{end}}</p>
-		<p class="text" dir="auto">{{.Text}}</p>
-	</article>
-	{{else}}
-	<p class="muted">none yet.</p>
+<nav class="kid-cards">
+	{{range .Kids}}
+	<a class="kid-card" href="/milestones/{{.Kid}}?v={{$.Variant}}">
+		<h2>{{.Kid}}</h2>
+		<p class="born">born {{.Born}}</p>
+		<p class="count">{{if eq .Count 1}}1 milestone{{else}}{{.Count}} milestones{{end}} · age {{.Age}}</p>
+		<p class="go">view milestones →</p>
+	</a>
 	{{end}}
-</section>
-{{end}}
+</nav>
 <p class="back"><a href="/quotes">← all quotes</a></p>
 {{end}}

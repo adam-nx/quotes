@@ -124,8 +124,8 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   `CreateMilestone(kid, date, approx, text)` validates kid ∈ {tom, louis}
   (english lowercase — not the hebrew speaker names), yyyy-mm-dd date,
   non-empty text; created_at is stamped in go. `ListMilestones()` returns
-  all ordered by kid, date, id (louis before tom alphabetically — the page
-  groups into its own sections). no revisions/dedupe/fts for milestones:
+  all ordered by kid, date, id (louis before tom alphabetically — the web
+  layer filters per kid itself, so the store's kid order doesn't matter). no revisions/dedupe/fts for milestones:
   db-first, one-time import for now.
 - **milestones import (2026-12-17, done)**: 60 rows in prod (28 louis +
   32 tom), one per source line, imported with a throwaway
@@ -168,7 +168,7 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   `"GET /quotes/{id}"`, …) in `internal/web`; `cmd/quotes/main.go` just wires
   store + web.
 - templates parsed once at startup from `go:embed`
-  (`internal/web/templates/{layout,shared,list,quote,form,milestones,landing,random}.html`),
+  (`internal/web/templates/{layout,shared,list,quote,form,milestones,milestones-timeline,milestones-cards,milestones-journal,landing,random}.html`),
   one set per page + `shared.html` partials (`lines`, `linerow`).
 - htmx patterns: pager links `hx-get="/quotes?page=N" hx-target="#quotes-list"
   hx-swap="outerHTML show:#quotes-list:top" hx-push-url="true"`; filter form `hx-get` +
@@ -199,8 +199,8 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   same view filtered to quotes with ≥1 line by תום / לואי, mixed
   conversations included), `/quotes/new`, `/quotes/{id}` (quote rendered like
   the prompt.md example + change history + edit/delete), `/quotes/{id}/edit`,
-  `/milestones` (read-only, per-kid milestone sections), `/random` (a rolled
-  quote, see below), `/qa` (the qa report, see below).
+  `/milestones` (chooser) + `/milestones/{kid}` (per-kid milestones, see
+  below), `/random` (a rolled quote, see below), `/qa` (the qa report, see below).
 - **landing page** (`GET /{$}`, `internal/web/landing.go` + `landing.html`
   template set): **quote of the day** = `store.DailyQuote(seed)` with seed =
   today's ISO date in the **host tz** (the `web.clock` var — tests pin it).
@@ -263,7 +263,7 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   "clear filters" only react to month/q, and the clear link points at
   `BasePath` = the kid path). kid pages render `<h1>{{.Kid}}</h1>` (from
   `listView.Kid`, set when fixed) plus a "milestones →" link to
-  `/milestones#tom` / `#louis` in the page head (`.page-head-title` wrapper
+  `/milestones/tom` / `/milestones/louis` in the page head (`.page-head-title` wrapper
   in style.css). htmx fragment behavior identical (`HX-Request` →
   listfragment only).
 - **page head spacing**: `.page-head` (the h1 + "+ add quote" button row,
@@ -272,17 +272,35 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   `.filters` form beneath it (the "+ add quote" button touched the search
   box/filter button). quote + milestones pages don't render `.page-head`
   and are unaffected.
-- **milestones page** (`GET /milestones`, `internal/web/milestones.go` +
-  `milestones.html` set): one `<section id="…">` per kid, **tom first then
-  louis** (older kid first — the handler groups `ListMilestones()` by kid
-  itself, so the store's alphabetical kid order doesn't matter), entries
-  chronological ascending so each section opens with the birth line.
-  exact dates via `dateFmt`; `approx=1` dates render **"around march 2023"**
-  (new `dateFmtMonth` func — lowercase month + year, no weekday/day).
-  the text element carries `dir="auto"` like quote text. anchors `#tom` /
-  `#louis` exist and are linked from the kid pages. "+ add quote" lives in
-  the list page head (and the nav menu); "← all quotes" back links (quote +
-  milestones pages) point at `/quotes`.
+- **milestones pages** (`internal/web/milestones.go`): **split per kid**
+  (2026-12-17, was one page with two sections). `GET /milestones` is a
+  **chooser** — one card per kid (name, "born …" line, count + age today)
+  linking to that kid's page, the card links carrying the current `?v=`.
+  `GET /milestones/{kid}` (tom/louis; anything else 404s) is the real
+  page: chronological ascending from the birth line, every entry with an
+  **age chip** — "newborn" (<2w), "3w", "7m", "2y", "2y 4m" — computed by
+  `ageAt` from the **`kidBirth` constants** (tom 2019-04-23, louis
+  2022-06-24 — not derived from the earliest row, so the chips survive
+  edits), "~" prefix on approx dates. **three layout variants** switch
+  live via **`?v=`** (review phase — adam picks one, the rest + the
+  `msswitcher` partial in `shared.html` then get removed): `timeline`
+  (default; vertical line + dots, filled birth dot + bold birth line,
+  `milestones-timeline.html`), `cards` (grid, big age numbers, tinted
+  birth card, `milestones-cards.html`), `journal` (big year headings +
+  compact dated rows, `milestones-journal.html`). one template **set**
+  per variant (`milestones-<variant>` in web.go); `?v=` is validated
+  against `milestoneVariants` and **unknown values fall back to
+  timeline** (no 404). the switcher, kid cross-links and chooser links
+  all carry the current v. exact dates via `dateFmt`; `approx=1` dates
+  render **"around march 2023"** (`dateFmtMonth`); the journal rows use
+  the compact `dateFmtShort` ("23 apr") + `dateFmtMY` ("~ mar 2023").
+  text elements carry `dir="auto"`; hebrew entries get `heClass` +
+  `heDir` **on the item** (`li`/`article`/`.jr-row`) with css keeping
+  dates left (`.tl-item.he`, `.ms-card.he`, `.jr-row.he` rules; the
+  journal date column is floated left so the rtl base direction can't
+  move it). kid quote pages (/tom, /louis) link "milestones →" to their
+  own milestones page; back links: kid pages "← milestones · all
+  quotes", the chooser "← all quotes".
 - **tap-to-edit + copy button** (step 8): quote cards on the list, kid pages
   and landing carry **`data-id`** and open **`/quotes/{id}/edit`** when tapped
   — `static/app.js` has a delegated **document-level** click handler on
@@ -331,8 +349,9 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   all line texts (speaker names excluded) and returns `" he"` when
   **hebrew letters are the majority** (`unicode.Is(unicode.Hebrew, …)` =
   `\p{Hebrew}`; digits/punct/space ignored, so "13:16, 2.726" → not
-  hebrew). the class lands on the card in all five templates — `list.html`,
-  `landing.html`, `quote.html`, `random.html` + `milestones.html`:
+  hebrew). the class lands on the card in all quote templates — `list.html`,
+  `landing.html`, `quote.html`, `random.html` — and on the milestone entry
+  in all three milestone layouts:
   `<article class="quote{{heClass .}}"{{heDir .}}>` (quote page:
   `class="quote single{{heClass .Quote}}"{{heDir .Quote}}`; both funcs
   accept store.Quote, *store.Quote and store.Milestone). css: one rule,
@@ -361,10 +380,9 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   never run under the absolutely-positioned corner copy button (harmless
   on milestone cards, which have no copy button).
   the history/diff view (`<details class="history">`) is untouched.
-  all 60 milestone source texts are english, so `/milestones` currently
-  shows 0 `he` cards — the class + attrs show up only if hebrew milestones
-  are ever added db-first (the milestones `heDir` spot covers them for
-  free).
+  all 60 milestone source texts are english, so the milestones pages currently
+  show 0 `he` entries — the class + attrs show up only if hebrew milestones are
+  ever added db-first (the milestones `heDir` spots cover them for free).
 - static assets live under `/static/…` (`/static/htmx.min.js`,
   `/static/style.css`, `/static/app.js`) — easy to curl the bare filenames by
   mistake and get a 404.
@@ -440,7 +458,7 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   state, list rendering incl. hebrew, create flow with inline new-speaker,
   validation error keeps input, update+delete, htmx fragment, pagination
   links, 404s, healthz, user cookie, kid-page prefilter/path-keeping,
-  milestones page, **nav menu** (`TestNavMenu` — menu markup + every link
+  milestones chooser + per-kid pages (layouts, age chips, he handling, 404s), **nav menu** (`TestNavMenu` — menu markup + every link
   asserted on all six pages), **landing** (pick deterministic via the
   `web.clock` pin — same day same quote, ≥2 distinct picks across a fixed
   365-day range; links out; empty state) **and the `/?…` → 301 `/quotes?…`

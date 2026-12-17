@@ -34,6 +34,8 @@ func New(st *store.Store) (*Server, error) {
 	funcs := template.FuncMap{
 		"dateFmt":      formatDate,
 		"dateFmtMonth": formatDateMonth,
+		"dateFmtShort": formatDateShort,
+		"dateFmtMY":    formatDateMY,
 		"plainFmt":     formatPlain,
 		"heClass":      heClass,
 		// heDir emits whole attributes (dir/lang) in tag position, where
@@ -42,13 +44,16 @@ func New(st *store.Store) (*Server, error) {
 		"heDir": func(v any) template.HTMLAttr { return template.HTMLAttr(heDir(v)) },
 	}
 	sets := map[string][]string{
-		"list":       {"templates/layout.html", "templates/shared.html", "templates/list.html"},
-		"quote":      {"templates/layout.html", "templates/shared.html", "templates/quote.html"},
-		"form":       {"templates/layout.html", "templates/shared.html", "templates/form.html"},
-		"milestones": {"templates/layout.html", "templates/shared.html", "templates/milestones.html"},
-		"landing":    {"templates/layout.html", "templates/shared.html", "templates/landing.html"},
-		"random":     {"templates/layout.html", "templates/shared.html", "templates/random.html"},
-		"qa":         {"templates/layout.html", "templates/shared.html", "templates/qa.html"},
+		"list":                {"templates/layout.html", "templates/shared.html", "templates/list.html"},
+		"quote":               {"templates/layout.html", "templates/shared.html", "templates/quote.html"},
+		"form":                {"templates/layout.html", "templates/shared.html", "templates/form.html"},
+		"milestones":          {"templates/layout.html", "templates/shared.html", "templates/milestones.html"},
+		"milestones-timeline": {"templates/layout.html", "templates/shared.html", "templates/milestones-timeline.html"},
+		"milestones-cards":    {"templates/layout.html", "templates/shared.html", "templates/milestones-cards.html"},
+		"milestones-journal":  {"templates/layout.html", "templates/shared.html", "templates/milestones-journal.html"},
+		"landing":             {"templates/layout.html", "templates/shared.html", "templates/landing.html"},
+		"random":              {"templates/layout.html", "templates/shared.html", "templates/random.html"},
+		"qa":                  {"templates/layout.html", "templates/shared.html", "templates/qa.html"},
 	}
 	tmpl := make(map[string]*template.Template, len(sets))
 	for name, files := range sets {
@@ -81,6 +86,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /quotes/{id}/edit", s.handleUpdate)
 	mux.HandleFunc("POST /quotes/{id}/delete", s.handleDelete)
 	mux.HandleFunc("GET /milestones", s.handleMilestones)
+	mux.HandleFunc("GET /milestones/{kid}", s.handleMilestonesKid)
 	// random quote: one rolled quote, "another →" re-rolls it in place
 	mux.HandleFunc("GET /random", s.handleRandom)
 	// qa report: the audit write-up (embedded qa-report.md) with quote ids
@@ -163,6 +169,27 @@ func formatDateMonth(iso string) string {
 		return iso // not a real date; show it raw rather than nothing
 	}
 	return fmt.Sprintf("%s %d", strings.ToLower(t.Month().String()), t.Year())
+}
+
+// formatDateShort renders an ISO date as "23 apr" — the compact column form
+// in the journal milestone layout (the year sits in the section heading).
+func formatDateShort(iso string) string {
+	t, err := time.Parse("2006-01-02", iso)
+	if err != nil {
+		return iso
+	}
+	return fmt.Sprintf("%d %s", t.Day(), strings.ToLower(t.Month().String())[:3])
+}
+
+// formatDateMY renders an ISO date as "mar 2023" — the compact
+// approximate-date form for the journal layout ("~ mar 2023"), matching
+// formatDateMonth's month-year meaning without the long month name.
+func formatDateMY(iso string) string {
+	t, err := time.Parse("2006-01-02", iso)
+	if err != nil {
+		return iso
+	}
+	return fmt.Sprintf("%s %d", strings.ToLower(t.Month().String())[:3], t.Year())
 }
 
 // formatTime renders a stored timestamp like "17 dec 2026, 14:32 utc".

@@ -1,0 +1,24 @@
+{{/* milestones, timeline layout (default): a vertical line of moments from
+      the birth line onward — the age chip tells you how old they were. */}}
+{{define "content"}}
+<div class="page-head">
+	<div class="page-head-title">
+		<h1>{{.Kid}}</h1>
+		<a class="muted" href="/milestones/{{.Other}}?v={{.Variant}}">{{.Other}} →</a>
+	</div>
+</div>
+{{template "msswitcher" .}}
+{{if .Entries}}
+<ol class="timeline">
+	{{range .Entries}}
+	<li class="tl-item{{if eq .Number 1}} birth{{end}}{{heClass .Milestone}}"{{heDir .Milestone}}>
+		<p class="tl-meta" dir="ltr">{{if .Approx}}<span class="tl-date">around {{dateFmtMonth .Date}}</span>{{else}}<span class="tl-date">{{dateFmt .Date}}</span>{{end}}{{with .Age}}<span class="age-chip">{{.}}</span>{{end}}</p>
+		<p class="tl-text" dir="auto">{{.Text}}</p>
+	</li>
+	{{end}}
+</ol>
+{{else}}
+<p class="empty">no milestones for {{.Kid}} yet.</p>
+{{end}}
+<p class="back"><a href="/milestones">← milestones</a> · <a href="/quotes">all quotes</a></p>
+{{end}}

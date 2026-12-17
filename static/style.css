@@ -256,6 +256,286 @@ h1 {
 	overflow-wrap: anywhere;
 }
 
+/* milestones — chooser page + per-kid pages */
+
+/* chooser: one card per kid */
+.kid-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+	gap: 0.75rem;
+	margin: 0.25rem 0 1.25rem;
+}
+
+.kid-card {
+	display: block;
+	padding: 1.05rem 1.2rem 0.95rem;
+	background: var(--card);
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	box-shadow: 0 1px 2px rgba(60, 50, 40, 0.05);
+	text-decoration: none;
+	color: var(--ink);
+}
+
+.kid-card:hover {
+	border-color: var(--accent);
+}
+
+.kid-card h2 {
+	margin: 0 0 0.35rem;
+	font-size: 1.25rem;
+	color: var(--accent);
+}
+
+.kid-card .born {
+	margin: 0;
+	font-size: 0.9rem;
+	color: var(--muted);
+}
+
+.kid-card .count {
+	margin: 0.55rem 0 0;
+	font-weight: 600;
+	font-size: 0.95rem;
+}
+
+.kid-card .go {
+	margin: 0.55rem 0 0;
+	font-size: 0.9rem;
+	color: var(--accent);
+}
+
+/* layout switcher (temporary, while the designs are compared) */
+.ms-switcher {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.4rem;
+	margin: 0 0 1.5rem;
+}
+
+.ms-switcher a {
+	padding: 0.25rem 0.8rem;
+	border: 1px solid var(--border);
+	border-radius: 999px;
+	background: var(--card);
+	color: var(--muted);
+	font-size: 0.9rem;
+	text-decoration: none;
+}
+
+.ms-switcher a:hover {
+	border-color: var(--accent);
+	color: var(--accent);
+}
+
+.ms-switcher a.on {
+	background: var(--accent-soft);
+	border-color: var(--accent);
+	color: var(--accent);
+	font-weight: 600;
+}
+
+/* age chip — "newborn", "7m", "2y 4m", "~8m" for approx dates */
+.age-chip {
+	padding: 0.08rem 0.55rem;
+	border-radius: 999px;
+	background: var(--accent-soft);
+	color: var(--accent);
+	font-size: 0.8rem;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+/* timeline layout (default): vertical line + dots, birth first */
+.timeline {
+	list-style: none;
+	margin: 0 0 1.25rem;
+	padding: 0;
+	position: relative;
+}
+
+.timeline::before {
+	content: "";
+	position: absolute;
+	left: 0.3rem;
+	top: 0.5rem;
+	bottom: 0.25rem;
+	width: 2px;
+	background: var(--border);
+	border-radius: 1px;
+}
+
+.tl-item {
+	position: relative;
+	padding: 0 0 1.15rem 1.45rem;
+}
+
+.tl-item:last-child {
+	padding-bottom: 0.25rem;
+}
+
+.tl-item::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 0.42rem;
+	width: 11px;
+	height: 11px;
+	border-radius: 50%;
+	background: var(--card);
+	border: 2px solid var(--accent);
+}
+
+.tl-item.birth::before {
+	background: var(--accent);
+}
+
+.tl-item.birth .age-chip {
+	background: var(--accent);
+	color: #fff;
+}
+
+.tl-item.birth .tl-text {
+	font-weight: 600;
+}
+
+.tl-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0.5rem;
+	margin: 0 0 0.2rem;
+}
+
+.tl-date {
+	font-weight: 600;
+	font-size: 0.95rem;
+}
+
+.tl-text {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+/* hebrew milestone entries: text reads right-aligned, dates stay left —
+   same convention as the quote cards (dir comes from heDir on the item) */
+.tl-item.he {
+	text-align: right;
+}
+
+.tl-item.he .tl-meta {
+	text-align: left;
+}
+
+/* cards layout: a grid of moments, age as the big number */
+.ms-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+	gap: 0.75rem;
+	margin: 0 0 1.25rem;
+}
+
+.ms-card {
+	background: var(--card);
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	padding: 0.9rem 1rem 0.85rem;
+	box-shadow: 0 1px 2px rgba(60, 50, 40, 0.05);
+}
+
+.ms-card.birth {
+	background: var(--accent-soft);
+	border-color: #e8c8b8;
+}
+
+.ms-card.birth .age-chip,
+.ms-card.birth .ms-age {
+	color: #a85236;
+}
+
+.ms-age {
+	margin: 0 0 0.15rem;
+	font-size: 1.45rem;
+	font-weight: 700;
+	line-height: 1.2;
+	color: var(--accent);
+}
+
+.ms-date {
+	margin: 0 0 0.4rem;
+	font-size: 0.85rem;
+	color: var(--muted);
+}
+
+.ms-text {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.ms-card.he {
+	text-align: right;
+}
+
+.ms-card.he .ms-age,
+.ms-card.he .ms-date {
+	text-align: left;
+}
+
+/* journal layout: year headings + a compact dated log. the date column is
+   floated (physically left) so the rtl base direction on hebrew rows keeps
+   the dates in place — only the text reads right-aligned. */
+.jr-year {
+	margin: 0 0 1.75rem;
+}
+
+.jr-heading {
+	margin: 0 0 0.1rem;
+	font-size: 1.5rem;
+	font-weight: 700;
+	color: var(--accent);
+}
+
+.jr-row {
+	display: flow-root;
+	padding: 0.6rem 0;
+	border-top: 1px solid var(--border);
+}
+
+.jr-when {
+	float: left;
+	width: 5.6rem;
+	margin: 0 1.1rem 0.15rem 0;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.2rem;
+}
+
+.jr-date {
+	font-weight: 600;
+	font-size: 0.9rem;
+	color: var(--muted);
+	white-space: nowrap;
+}
+
+.jr-when .age-chip {
+	font-size: 0.75rem;
+}
+
+.jr-text {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.jr-row.he {
+	text-align: right;
+}
+
+.jr-row.he .jr-when {
+	text-align: left;
+}
+
 .line {
 	margin: 0.15rem 0;
 }
