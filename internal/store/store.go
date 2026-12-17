@@ -40,9 +40,15 @@ type Store struct {
 
 // Open opens (creating if needed) the database at path, applies pending
 // migrations and seeds the initial speakers. Use ":memory:" for tests.
+//
+// journal mode is deliberately the default rollback journal, not wal: the
+// db file lives in ~/Dropbox (see the deployment in plan.md), and wal keeps
+// recent commits in a -wal sidecar that could sync out of order and corrupt
+// the cloud copy. the rollback journal leaves one consistent file on disk at
+// all times, which is fine at this write volume.
 func Open(path string) (*Store, error) {
 	mem := path == "" || path == ":memory:"
-	dsn := fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)", path)
+	dsn := fmt.Sprintf("file:%s?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)", path)
 	if mem {
 		dsn = fmt.Sprintf("file:quotes-mem-%d?mode=memory&cache=shared", memCounter.Add(1))
 	}

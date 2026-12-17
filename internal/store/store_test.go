@@ -221,10 +221,10 @@ func TestDeleteQuoteKeepsRevision(t *testing.T) {
 	}
 	defer rows.Close()
 	type rev struct {
-		kind       string
-		user       string
-		hasBefore  bool
-		hasAfter   bool
+		kind      string
+		user      string
+		hasBefore bool
+		hasAfter  bool
 	}
 	var got []rev
 	for rows.Next() {
