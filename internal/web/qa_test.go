@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -154,6 +155,55 @@ func TestEditFromRevision(t *testing.T) {
 	} {
 		if code, _ = getBody(t, ts, base+bad, nil); code != http.StatusNotFound {
 			t.Errorf("edit%s = %d, want 404", bad, code)
+		}
+	}
+}
+
+// TestFlaggedQuoteIDs: the flagged index is built from the report's id
+// mentions — chains included, range starts excluded, unique + ascending.
+func TestFlaggedQuoteIDs(t *testing.T) {
+	md := "ids 1–125 tom, ids 126–209 louis. see id 126+127 and id 182. " +
+		"also (ids 15, 16, 59) and ids 176, 124. id 182 again."
+	got := flaggedQuoteIDs(md)
+	want := []int64{15, 16, 59, 124, 126, 127, 176, 182}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("flaggedQuoteIDs = %v, want %v", got, want)
+	}
+}
+
+// TestQAPageFlaggedList: the flagged index lists every mentioned quote
+// that exists — not unmentioned ones — with its snippet, an edit link,
+// and an "edited" marker when the version picker holds its versions.
+func TestQAPageFlaggedList(t *testing.T) {
+	st, ts := newTestServer(t)
+	// id 1 — the report mentions it (ids 1, 9, 54 …). id 2 — it doesn't.
+	seedQuote(t, st, "2025-12-12", store.Line{Position: 0, Speaker: "תום", Text: "first quote"})
+	seedQuote(t, st, "2025-12-13", store.Line{Position: 0, Speaker: "לואי", Text: "second quote"})
+	upd := store.Quote{ID: 1, Date: "2025-12-12",
+		Lines: []store.Line{{Position: 0, Speaker: "תום", Text: "first quote, edited"}}}
+	if err := st.UpdateQuote(&upd, "adam"); err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	code, body := getBody(t, ts, "/qa", nil)
+	if code != http.StatusOK {
+		t.Fatalf("/qa = %d, want 200", code)
+	}
+	if got := strings.Count(body, `class="flag-entry"`); got != 1 {
+		t.Errorf("flag entries = %d, want 1 (only mentioned quotes that exist):\n%s", got, body)
+	}
+	for _, want := range []string{
+		`<a class="flag-qid" href="/quotes/1">#1</a>`,
+		"first quote, edited",
+		`<a class="btn flag-edit" href="/quotes/1/edit">edit</a>`,
+		`<a class="flag-edited" href="#versions">edited</a>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("/qa body missing %q:\n%s", want, body)
+		}
+	}
+	for _, no := range []string{`">#2</a>`, "second quote"} {
+		if strings.Contains(body, no) {
+			t.Errorf("/qa body should not list unmentioned quote 2:\n%s", body)
 		}
 	}
 }

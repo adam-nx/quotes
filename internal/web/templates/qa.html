@@ -1,7 +1,24 @@
 {{define "content"}}
 <h1>qa report</h1>
 <p class="muted">the audit of the db against the original source files. every quote id
-mentioned in the report links to that quote's edit page.</p>
+mentioned in the report links to that quote's edit page, and the flagged
+list below gathers them all in one place.</p>
+{{if .Flagged}}
+<section id="flagged">
+	<h2>flagged quotes</h2>
+	<div class="flagged">
+		{{range .Flagged}}
+		<div class="flag-entry">
+			<a class="flag-qid" href="/quotes/{{.ID}}">#{{.ID}}</a>
+			<span class="flag-date">{{dateFmt .Date}}</span>
+			<span class="flag-text" dir="auto">{{.Snippet}}</span>
+			{{if .Edited}}<a class="flag-edited" href="#versions">edited</a>{{end}}
+			<a class="btn flag-edit" href="/quotes/{{.ID}}/edit">edit</a>
+		</div>
+		{{end}}
+	</div>
+</section>
+{{end}}
 {{if .Revised}}
 <section id="versions">
 	<h2>edited quotes — pick a version, then edit</h2>

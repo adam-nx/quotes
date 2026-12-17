@@ -8,6 +8,8 @@ import (
 	"html/template"
 	"net/http"
 	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/yuin/goldmark"
@@ -82,6 +84,14 @@ type versionView struct {
 	EditURL string
 }
 
+// flaggedView is one quote the report mentions, in the flagged index.
+type flaggedView struct {
+	ID      int64
+	Date    string
+	Snippet string
+	Edited  bool // has stored versions → the picker below shows them
+}
+
 // revisedView groups the stored versions of one edited quote.
 type revisedView struct {
 	QuoteID  int64
@@ -92,15 +102,16 @@ type revisedView struct {
 // qaView backs the qa page.
 type qaView struct {
 	baseView
-	Report  template.HTML
+	Flagged []flaggedView
 	Revised []revisedView
+	Report  template.HTML
 }
 
-// handleQA serves the qa report page. The version picker lists each
-// quote with an update revision (newest change label first): the current
-// version, then every distinct historical snapshot — before/after per
-// edit — so two versions can be compared side by side and either one
-// edited from.
+// handleQA serves the qa report page. The flagged index lists every
+// quote the report mentions; the version picker lists each quote with an
+// update revision (newest change label first): the current version, then
+// every distinct historical snapshot — before/after per edit — so two
+// versions can be compared side by side and either one edited from.
 func (s *Server) handleQA(w http.ResponseWriter, r *http.Request) {
 	report, err := qaReportHTML()
 	if err != nil {
@@ -112,6 +123,10 @@ func (s *Server) handleQA(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
+	}
+	revisedSet := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		revisedSet[id] = true
 	}
 	for _, id := range ids {
 		q, err := s.store.GetQuote(id)
@@ -176,7 +191,70 @@ func (s *Server) handleQA(w http.ResponseWriter, r *http.Request) {
 		}
 		data.Revised = append(data.Revised, rv)
 	}
+
+	// flagged index: every quote id the report mentions, in one list.
+	for _, id := range flaggedQuoteIDs(qdoc.QAReport) {
+		q, err := s.store.GetQuote(id)
+		if errors.Is(err, store.ErrNotFound) {
+			continue // e.g. deleted, or a test db that holds fewer quotes
+		}
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		data.Flagged = append(data.Flagged, flaggedView{
+			ID:      id,
+			Date:    q.Date,
+			Snippet: snippetOf(q),
+			Edited:  revisedSet[id],
+		})
+	}
 	s.render(w, http.StatusOK, "qa", "layout.html", data)
+}
+
+// flaggedMention matches the same id mentions as idMention, plus an
+// optional trailing "–125" range: a mention like "ids 1–125" names a
+// span of ids, not one flagged quote, so the caller skips range matches.
+var flaggedMention = regexp.MustCompile(`\bids? (\d+)((?:[+,][ \t]*\d+)*)(–\d+)?`)
+
+// flaggedQuoteIDs collects every quote id the report mentions, except
+// range starts. Unique, ascending — the flagged index lists them in id
+// order.
+func flaggedQuoteIDs(md string) []int64 {
+	seen := map[int64]bool{}
+	var ids []int64
+	add := func(s string) {
+		n, err := strconv.ParseInt(s, 10, 64)
+		if err != nil || n <= 0 || seen[n] {
+			return
+		}
+		seen[n] = true
+		ids = append(ids, n)
+	}
+	for _, m := range flaggedMention.FindAllStringSubmatch(md, -1) {
+		if m[3] != "" {
+			continue // "ids 1–125" — a range, not a flagged quote
+		}
+		add(m[1])
+		for _, c := range chainNum.FindAllStringSubmatch(m[2], -1) {
+			add(c[3])
+		}
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	return ids
+}
+
+// snippetOf gives the one-line preview for the flagged index: the first
+// line as "speaker: text", trimmed to 100 runes.
+func snippetOf(q store.Quote) string {
+	if len(q.Lines) == 0 {
+		return ""
+	}
+	s := q.Lines[0].Speaker + ": " + q.Lines[0].Text
+	if r := []rune(s); len(r) > 100 {
+		return string(r[:100]) + "…"
+	}
+	return s
 }
 
 // snapshotKey is the canonical identity of a version — the same snapshot

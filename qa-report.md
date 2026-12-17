@@ -70,12 +70,11 @@ follows an import rule. do not count these differences as errors:
 - speaker names are merged: tom→תום, louis→לואי, adam/אדם→אבא,
   lauren/לורן/אמא/mummy/אני→אמא.
 - an addressee moves from the speaker name into the line text:
-  `תום (לאבא): …` becomes the text `(לאבא) …` (ids 11, 21, 25, 101, 131,
-  134, 141, 143, 174, 38, 41, 52, 82, 192 …). narrator notes stay in the
-  text as parenthesized lines (ids 15, 16, 59).
+  `תום (לאבא): …` becomes the text `(לאבא) …` (ids 11, 21, 25, 101, 131, 134, 141, 143, 174, 38, 41, 52, 82, 192 …).
+  narrator notes stay in the text as parenthesized lines (ids 15, 16, 59).
 - for narrative entries, the story goes into the context field. the
-  child's key line becomes the quote line (ids 1, 9, 54, 164, 68, 72,
-  113, 183). the key line is in the first person when the child speaks:
+  child's key line becomes the quote line (ids 1, 9, 54, 164, 68, 72, 113, 183).
+  the key line is in the first person when the child speaks:
   id 54 says `לאבא שלי לא קוראים diddy!`; the source says
   `…כי לאבא שלו לא קוראים diddy!`. id 164 says `כי יש לי a little bit חלוֹטוֹ`;
   the source says `יש לו`. id 9 pulls `יש איש שטס בכדור פורח…` out of the

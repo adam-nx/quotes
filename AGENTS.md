@@ -52,6 +52,13 @@ AGENTS.md  plan.md  README.md
   on `PORT=8099`, and **kill the server + remove its temp db before ending a
   session** — leftover servers on this host caused port collisions before
   (`go run` leaves a child binary behind, kill that too).
+  **with several agents on the repo, 8099 itself can be taken by another
+  agent's live dev server** (bit us during the flagged-index smoke: the
+  seeds went into the other agent's db and its id-1 quote had to be
+  restored by hand). before starting one, check `ss -ltnp | grep 8099` —
+  if it's held, use `PORT=8101` and a fresh db; before curling a dev
+  port, verify the responder is *yours* (`ls -l /proc/<pid>/exe`), and
+  never kill a dev pid you didn't verify by exe path.
 - run locally: `QUOTES_DB=/tmp/opencode/quotes-dev.db PORT=8099 go run ./cmd/quotes`
   (db file defaults to `./quotes.db`).
 - smoke: `curl -s localhost:8099/healthz`, create via form post to
@@ -230,8 +237,14 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   (`dropTitle`, the page has its own h1) and every **quote-id mention —
   `id 182`, `ids 15, 16, 59`, chains like `id 126+127` — is linkified to
   `/quotes/{id}/edit`** (`linkifyQuoteIDs`, regex over the md source; the
-  bare chain numbers link individually). above the report sits the
-  **version picker**: every quote with an `update` revision
+  bare chain numbers link individually). above the report sit two lists.
+  the **flagged index** (`#flagged`): every quote id the report mentions
+  (`flaggedQuoteIDs` — same mention shapes as the linkifier, but
+  `ids 1–125`-style range starts excluded; unique, ascending) as a
+  compact row — `#id` → quote page, date, first-line snippet (100
+  runes), an "edited" marker when the picker holds its versions, and an
+  edit btn; ids that no longer resolve to a live quote are skipped. then
+  the **version picker**: every quote with an `update` revision
   (`store.RevisedQuoteIDs()`, ordered by id; deleted-but-edited ids are
   returned but skipped via GetQuote ErrNotFound) gets a group of version
   cards — the current quote plus every **distinct** revision snapshot
