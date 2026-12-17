@@ -6,10 +6,6 @@
 	{{template "lines" .Quote.Lines}}
 	<div class="actions">
 		<a class="btn" href="/quotes/{{.Quote.ID}}/edit">edit</a>
-		<form class="inline" method="post" action="/quotes/{{.Quote.ID}}/delete"
-			onsubmit="return confirm('delete this quote?')">
-			<button class="btn danger" type="submit">delete</button>
-		</form>
 	</div>
 </article>
 

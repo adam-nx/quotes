@@ -29,7 +29,7 @@
 	// tap a quote card → go to its page. delegated on the document so
 	// htmx-swapped list fragments get it too. cards carry data-id (list,
 	// kid pages, landing — the quote page is not a tap target, it has
-	// edit/delete).
+	// edit).
 	// clicks on links/buttons are theirs, and an active text selection
 	// means the reader is selecting, not tapping.
 	document.addEventListener('click', function (e) {

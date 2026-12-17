@@ -368,25 +368,6 @@ func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, fmt.Sprintf("/quotes/%d", id), http.StatusSeeOther)
 }
 
-// handleDelete removes the quote (its content stays recoverable in revisions)
-// and redirects back to the list.
-func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
-	id, err := pathID(r)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	if err := s.store.DeleteQuote(id, userFromRequest(r)); err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			http.NotFound(w, r)
-			return
-		}
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	http.Redirect(w, r, "/quotes", http.StatusSeeOther)
-}
-
 // renderForm fills in the speakers for the line-row selects and renders the
 // form page.
 func (s *Server) renderForm(w http.ResponseWriter, r *http.Request, v formView) {

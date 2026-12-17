@@ -207,9 +207,14 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   list, newest first, paginated, filter bar), `/tom` + `/louis` (preset lists —
   same view filtered to quotes with ≥1 line by תום / לואי, mixed
   conversations included), `/quotes/new`, `/quotes/{id}` (quote rendered like
-  the prompt.md example + change history + edit/delete), `/quotes/{id}/edit`,
+  the prompt.md example + change history + edit), `/quotes/{id}/edit`,
   `/milestones` (chooser) + `/milestones/{kid}` (per-kid milestones, see
   below), `/random` (a rolled quote, see below), `/qa` (the qa report, see below).
+  **delete is api-only (2026-12-17)**: the web ui has no delete button and no
+  `POST /quotes/{id}/delete` route — the quote page's `.actions` holds just
+  the edit link (`.btn.danger` css removed with it). deletion still exists
+  via `DELETE /api/quotes/{id}`, and old delete revisions keep rendering in
+  the history list (`kindLabel` still maps `delete`).
 - **landing page** (`GET /{$}`, `internal/web/landing.go` + `landing.html`
   template set): **quote of the day** = `store.DailyQuote(seed)` with seed =
   today's ISO date in the **host tz** (the `web.clock` var — tests pin it).

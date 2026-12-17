@@ -1,4 +1,4 @@
-// Package web serves the htmx ui: quote list, add, edit, delete.
+// Package web serves the htmx ui: quote list, add, edit.
 package web
 
 import (
@@ -80,7 +80,6 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /quotes/{id}", s.handleQuote)
 	mux.HandleFunc("GET /quotes/{id}/edit", s.handleEdit)
 	mux.HandleFunc("POST /quotes/{id}/edit", s.handleUpdate)
-	mux.HandleFunc("POST /quotes/{id}/delete", s.handleDelete)
 	mux.HandleFunc("GET /milestones", s.handleMilestones)
 	mux.HandleFunc("GET /milestones/{kid}", s.handleMilestonesKid)
 	// random quote: one rolled quote, "another →" re-rolls it in place

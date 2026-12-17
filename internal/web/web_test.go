@@ -176,7 +176,7 @@ func TestCreateQuoteValidationErrorKeepsInput(t *testing.T) {
 	}
 }
 
-func TestUpdateAndDelete(t *testing.T) {
+func TestUpdate(t *testing.T) {
 	st, ts := newTestServer(t)
 	in := store.Quote{Date: "2025-12-12", Lines: []store.Line{{Speaker: "סבא", Text: "original line"}}}
 	if err := st.CreateQuote(&in, "adam"); err != nil {
@@ -200,15 +200,15 @@ func TestUpdateAndDelete(t *testing.T) {
 		t.Errorf("update not persisted: %+v", q)
 	}
 
-	res, _ = postForm(t, ts, "/quotes/1/delete", url.Values{})
-	if res.StatusCode != http.StatusSeeOther {
-		t.Fatalf("POST delete = %d", res.StatusCode)
+	// delete is api-only: the web route is gone and the quote page shows
+	// no delete button
+	res, body = postForm(t, ts, "/quotes/1/delete", url.Values{})
+	if res.StatusCode != http.StatusNotFound {
+		t.Errorf("POST delete = %d, want 404", res.StatusCode)
 	}
-	if loc := res.Header.Get("Location"); loc != "/quotes" {
-		t.Errorf("delete redirect = %q", loc)
-	}
-	if code, _ := getBody(t, ts, "/quotes/1", nil); code != http.StatusNotFound {
-		t.Errorf("GET deleted quote = %d, want 404", code)
+	_, body = getBody(t, ts, "/quotes/1", nil)
+	if strings.Contains(body, "delete") {
+		t.Errorf("quote page shows a delete option:\n%s", body)
 	}
 }
 
@@ -932,7 +932,7 @@ func TestLandingRedirectsOldQueryURLs(t *testing.T) {
 // targets (data-id → app.js navigates to the quote page) and carry the
 // icon-only copy button whose data-copy attribute holds the shareable plain
 // text, rendered server-side so hebrew survives verbatim. The quote page gets
-// the button but not the tap (edit/delete already live there); milestone
+// the button but not the tap (edit already lives there); milestone
 // cards get neither.
 func TestQuoteCardsTapAndCopy(t *testing.T) {
 	st, ts := newTestServer(t)
