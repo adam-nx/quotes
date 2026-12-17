@@ -320,7 +320,13 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   is simply ignored now. the connecting line is **drawn per item**
   (`.tl-item::after`, from its dot down to the next item's dot, hidden
   on `:last-child`) — a single line on the whole `<ol>` would run past
-  the final milestone. exact dates via `dateFmt`; `approx=1` dates
+  the final milestone. **the box-sizing reset covers pseudo-elements**
+  (`*, *::before, *::after { box-sizing: border-box }` — `*` alone doesn't
+  match pseudo-elements): the dot's 11px + 2px border adds up to 11px
+  total, keeping the `::after` line's `left: 4.5px` centered on the dot.
+  the reset originally missed pseudo-elements — the dot rendered 15px wide
+  (center 7.5px) and the line hung 2px left of its centerline; fixed
+  2026-12-17. exact dates via `dateFmt`; `approx=1` dates
   render **"around march 2023"** (`dateFmtMonth`). text elements carry
   `dir="auto"`; hebrew entries get `heClass` + `heDir` **on the `li`**
   with css keeping dates left (`.tl-item.he` rules). kid quote pages

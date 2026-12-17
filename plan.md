@@ -416,3 +416,43 @@ build order:
 out of scope (still true): delete (db/store-only), revisions/user stamping
 for milestones, moving a milestone between kids from the ui, fts/dedupe for
 milestones.
+
+## ask (2026-12-17): fix milestones timeline misalignment
+
+the connecting line on `/milestones/{kid}` ran 2px left of the dot centers —
+visibly kinked where it met each dot.
+
+diagnosis: the global reset was `* { box-sizing: border-box }`, and the
+universal selector does not match pseudo-elements. so the dot
+(`.tl-item::before`, `width/height: 11px`, `border: 2px solid var(--accent)`)
+was content-box → rendered 11+2+2 = 15px, spanning x 0–15, center x = 7.5px.
+the line (`.tl-item::after`, `left: 4.5px`, `width: 2px`) centers at
+x = 5.5px — correct for an 11px dot, 2px off the real 7.5px center. the
+line's `top: calc(0.42rem + 11px)` also assumed an 11px dot; the real dot
+bottom is `calc(0.42rem + 15px)` — masked by the dot's opaque `var(--card)`
+background, but the comment math had to hold again after the fix.
+
+fix: extend the reset to the standard
+`*, *::before, *::after { box-sizing: border-box }` with a comment. after
+that every timeline offset is exactly what its comment claims — no offset
+changes, no compensation elsewhere. verified the stylesheet's only
+functional pseudo-elements are the four `.tl-item` ones (`::before`,
+`.birth::before` background-only, `::after`, `:last-child::after` — the
+line has no padding/border so it was unaffected either way); nothing else
+changes size.
+
+build order:
+
+1. [x] fix: extend the box-sizing reset to pseudo-elements in style.css
+   (with the comment explaining why).
+2. [x] gates: `go build ./...`, `go test ./... -count=1`, `gofmt -l .`
+   (empty), `go vet ./...` — all green.
+3. [x] dev-server smoke on a picked high-range port (8824, verified free):
+   healthz ok, `/static/style.css` serves the new reset, `/milestones`
+   200; responder verified by exe path, killed by exact pid, temp db
+   removed. no browser screenshots (headless firefox fails on this host —
+   RenderCompositorSWGL no-dt).
+4. [x] docs: AGENTS.md timeline paragraph (the reset + what it fixed) +
+   this plan section.
+5. [ ] commit/push to master — **no coolify deploy**: visual acceptance is
+   adam's eyeball on prod after review, deployment happens then.

@@ -12,7 +12,12 @@
 	--danger: #b34e33;
 }
 
-* {
+/* pseudo-elements aren't matched by *, so extend the reset to cover them:
+   the timeline dot's 11px + 2px border adds up to 11px total, which keeps
+   the ::after line's left: 4.5px centered on the dot. */
+*,
+*::before,
+*::after {
 	box-sizing: border-box;
 }
 
