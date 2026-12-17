@@ -26,17 +26,20 @@ type monthOption struct {
 
 // filtersView backs the filter bar: current values plus dropdown options.
 type filtersView struct {
-	Speaker  string
-	Month    string // yyyy-mm
-	Query    string
-	Active   bool // any filter set? (controls "clear" + empty-state copy)
-	Speakers []store.Speaker
-	Months   []monthOption
+	BasePath     string // "/quotes" or a kid path ("/tom") — form action + clear link
+	Speaker      string
+	FixedSpeaker bool   // kid page: speaker implied by the path — dropdown hidden
+	Month        string // yyyy-mm
+	Query        string
+	Active       bool // any filter set? (controls "clear" + empty-state copy)
+	Speakers     []store.Speaker
+	Months       []monthOption
 }
 
 type listView struct {
 	baseView
 	Quotes   []store.Quote
+	Kid      string // "" on the all-quotes list; "tom"/"louis" on preset pages
 	Page     int
 	NewerURL string // pager links, filters included
 	OlderURL string
@@ -82,74 +85,96 @@ type formView struct {
 // searching), paginated. The filter bar (speaker, month, search) feeds the
 // same query string the pager keeps alive. htmx requests get just the list
 // fragment; browsers get the full page.
-func (s *Server) handleList(w http.ResponseWriter, r *http.Request) {
-	page, err := strconv.Atoi(r.URL.Query().Get("page"))
-	if err != nil || page < 0 {
-		page = 0
-	}
-
-	fv := filtersView{
-		Speaker: strings.TrimSpace(r.URL.Query().Get("speaker")),
-		Month:   strings.TrimSpace(r.URL.Query().Get("month")),
-		Query:   strings.TrimSpace(r.URL.Query().Get("q")),
-	}
-	var f store.Filter
-	if fv.Speaker != "" {
-		f.Speaker = fv.Speaker
-	}
-	if fv.Month != "" {
-		if t, err := time.Parse("2006-01", fv.Month); err == nil {
-			f.From = t.Format("2006-01-02")
-			f.To = t.AddDate(0, 1, -1).Format("2006-01-02")
-		} else {
-			fv.Month = "" // not a real month; drop it
+//
+// Kid pages (/tom, /louis) pass a basePath + fixed speaker: the list is
+// preset to quotes with ≥1 line by that speaker (mixed conversations with
+// אמא/אבא/סבא show up too — same semantics as the speaker filter). The
+// speaker dropdown is hidden (the speaker is implied by the path) and the
+// filter form action + pager urls keep the path. basePath "/quotes" + empty
+// speaker is the plain all-quotes list (the landing lives at /).
+func (s *Server) handleList(basePath, speaker string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		fixed := speaker != ""
+		page, err := strconv.Atoi(r.URL.Query().Get("page"))
+		if err != nil || page < 0 {
+			page = 0
 		}
-	}
-	f.Query = fv.Query
-	fv.Active = f.Speaker != "" || fv.Month != "" || f.Query != ""
 
-	count, err := s.store.CountQuotes(f)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	quotes, err := s.store.ListQuotes(f, pageSize, page*pageSize)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	if err := s.fillFilterOptions(&fv); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
+		fv := filtersView{
+			BasePath:     basePath,
+			Speaker:      speaker,
+			FixedSpeaker: fixed,
+			Month:        strings.TrimSpace(r.URL.Query().Get("month")),
+			Query:        strings.TrimSpace(r.URL.Query().Get("q")),
+		}
+		var f store.Filter
+		if fixed {
+			// kid page: the speaker comes from the path, not the query
+			f.Speaker = speaker
+		} else {
+			fv.Speaker = strings.TrimSpace(r.URL.Query().Get("speaker"))
+			if fv.Speaker != "" {
+				f.Speaker = fv.Speaker
+			}
+		}
+		if fv.Month != "" {
+			if t, err := time.Parse("2006-01", fv.Month); err == nil {
+				f.From = t.Format("2006-01-02")
+				f.To = t.AddDate(0, 1, -1).Format("2006-01-02")
+			} else {
+				fv.Month = "" // not a real month; drop it
+			}
+		}
+		f.Query = fv.Query
+		fv.Active = (!fixed && f.Speaker != "") || fv.Month != "" || f.Query != ""
 
-	// pager links keep the current filters
-	params := url.Values{}
-	if fv.Speaker != "" {
-		params.Set("speaker", fv.Speaker)
-	}
-	if fv.Month != "" {
-		params.Set("month", fv.Month)
-	}
-	if fv.Query != "" {
-		params.Set("q", fv.Query)
-	}
+		count, err := s.store.CountQuotes(f)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		quotes, err := s.store.ListQuotes(f, pageSize, page*pageSize)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if err := s.fillFilterOptions(&fv); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
 
-	data := listView{
-		baseView: newBase(r),
-		Quotes:   quotes,
-		Page:     page,
-		NewerURL: pageURL(page-1, params),
-		OlderURL: pageURL(page+1, params),
-		HasNewer: page > 0,
-		HasOlder: page*pageSize+len(quotes) < count,
-		Filters:  fv,
+		// pager links keep the current filters (the kid path is in the
+		// basePath, so the fixed speaker never appears as a param)
+		params := url.Values{}
+		if !fixed && fv.Speaker != "" {
+			params.Set("speaker", fv.Speaker)
+		}
+		if fv.Month != "" {
+			params.Set("month", fv.Month)
+		}
+		if fv.Query != "" {
+			params.Set("q", fv.Query)
+		}
+
+		data := listView{
+			baseView: newBase(r),
+			Quotes:   quotes,
+			Page:     page,
+			NewerURL: pageURL(basePath, page-1, params),
+			OlderURL: pageURL(basePath, page+1, params),
+			HasNewer: page > 0,
+			HasOlder: page*pageSize+len(quotes) < count,
+			Filters:  fv,
+		}
+		if fixed {
+			data.Kid = strings.TrimPrefix(basePath, "/")
+		}
+		if isHTMX(r) {
+			s.render(w, http.StatusOK, "list", "listfragment", data)
+			return
+		}
+		s.render(w, http.StatusOK, "list", "layout.html", data)
 	}
-	if isHTMX(r) {
-		s.render(w, http.StatusOK, "list", "listfragment", data)
-		return
-	}
-	s.render(w, http.StatusOK, "list", "layout.html", data)
 }
 
 // fillFilterOptions loads the dropdown options for the filter bar.
@@ -174,14 +199,16 @@ func (s *Server) fillFilterOptions(fv *filtersView) error {
 	return nil
 }
 
-// pageURL builds a pager link that keeps the current filters.
-func pageURL(page int, filters url.Values) string {
+// pageURL builds a pager link that keeps the current filters and the given
+// base path ("/quotes" for the all-quotes list, "/tom" or "/louis" on kid
+// pages).
+func pageURL(path string, page int, filters url.Values) string {
 	v := make(url.Values, len(filters)+1)
 	for k, vals := range filters {
 		v[k] = append([]string(nil), vals...)
 	}
 	v.Set("page", strconv.Itoa(page))
-	return "/?" + v.Encode()
+	return path + "?" + v.Encode()
 }
 
 // handleNew shows the blank add-quote form (date defaults to today).
@@ -190,7 +217,7 @@ func (s *Server) handleNew(w http.ResponseWriter, r *http.Request) {
 		baseView: newBase(r),
 		Title:    "add a quote",
 		Action:   "/quotes/new",
-		Back:     "/",
+		Back:     "/quotes",
 		Date:     today(),
 		Rows:     []formRow{{Idx: 0}},
 	})
@@ -203,7 +230,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 		err = s.store.CreateQuote(&in, userFromRequest(r))
 	}
 	if err != nil {
-		s.formError(w, r, "add a quote", "/quotes/new", "/", err)
+		s.formError(w, r, "add a quote", "/quotes/new", "/quotes", err)
 		return
 	}
 	http.Redirect(w, r, fmt.Sprintf("/quotes/%d", in.ID), http.StatusSeeOther)
@@ -328,7 +355,7 @@ func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, "/quotes", http.StatusSeeOther)
 }
 
 // renderForm fills in the speakers for the line-row selects and renders the

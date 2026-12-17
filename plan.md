@@ -166,18 +166,154 @@ polish.
 
 ## build order
 
-1. [ ] store: migration 004 + milestones queries + unit tests
-2. [ ] milestones import from the source files (dev db first, then prod)
-3. [ ] QA report: db vs source files — review with natalie, fix stragglers
+1. [x] store: migration 004 + milestones queries + unit tests
+   — done 2026-12-17: `004_milestones.sql`, `Milestone` type +
+     `CreateMilestone`/`ListMilestones` (ordered kid, date, id) in
+     `internal/store/milestones.go`, tests in `milestones_test.go`
+     (create+list order/grouping, validation incl. nothing half-lands);
+     build/test/gofmt/vet clean. milestones schema noted in agents.md.
+2. [x] milestones import from the source files (dev db first, then prod)
+   — done 2026-12-17: **60 milestones in prod** (28 louis + 32 tom, incl.
+     one birth line each — note the birth lines in the actual files are
+     swapped vs. the order quoted above: louis born 13:16 24/06/2022
+     2.726kg, tom born 6:14 23/04/2019 3.042kg, each from the top of
+     their own file). typo fixup applied (louis planks 13/03/2024 →
+     2023-03-13); ~ dates → approx=1 (louis 2023-03-20, tom 2020-03-28).
+     imported via a throwaway `CreateMilestone` program (not kept in the
+     repo), re-run is idempotent (skips same kid+date+text), 0 pre-existing
+     rows, quotes/lines/speakers untouched (209 quotes verified via the
+     live api). source quirks noted in agents.md.
+3. [x] QA report: db vs source files — review with natalie, fix stragglers
        via the api, re-run clean
-4. [ ] web: `/milestones` page + navbar links
-5. [ ] web: `/tom` + `/louis` preset lists (handleList base-path refactor)
-6. [ ] web: landing page at `/` + list at `/quotes` + redirect old query urls
-7. [ ] web: pager viewport fix
-8. [ ] web: tap-to-edit + icon copy button + toast
-9. [ ] web: hebrew right-alignment + css
-10. [ ] tests + curl smoke per step (`PORT=8099`), `gofmt`/`go vet` clean,
+       — done 2026-12-17: full audit in `qa-report.md`. 209 source entries
+       ↔ 209 quotes, 0 missing / 0 extra / no duplicates; one divergence
+       (id 182 dropped stage direction) fixed via `PUT /api/quotes/182`,
+       re-run clean. remaining verbatim diffs are documented import
+       normalizations (speaker merges, addressee/stage folds, source typo
+       fixes) — itemized in the report.
+4. [x] web: `/milestones` page + navbar links
+   — done 2026-12-17: `GET /milestones` (`internal/web/milestones.go`,
+     template set `milestones.html`), read-only. one section per kid —
+     **tom first, then louis** (older kid first; the handler groups
+     `ListMilestones()` by kid itself, so the store's alphabetical order
+     doesn't matter) — entries chronological ascending, so the birth line
+     opens each section. approx dates render **"around march 2023"** via
+     the new `dateFmtMonth` func, exact dates via `dateFmt`, `dir="auto"`
+     on the text. navbar gained a **milestones** link only (tom/louis/all
+     quotes links are later steps). tests: page (sections, order, birth
+     lines, "around", dir="auto"), empty state, navbar link —
+     build/test/fmt/vet clean; smoke on 8099 against a copy of the prod db.
+5. [x] web: `/tom` + `/louis` preset lists (handleList base-path refactor)
+   — done 2026-12-17: `handleList(basePath, speaker)` closure — routes
+     `GET /{$}` (all quotes), `GET /tom` (תום), `GET /louis` (לואי);
+     `pageURL(path, page, params)` keeps the kid path in pager urls, the
+     filter form posts back to it (`action`/`hx-get` = `Filters.BasePath`),
+     speaker dropdown hidden via `{{if not .Filters.FixedSpeaker}}` (month +
+     search stay, htmx fragment unchanged), `FixedSpeaker` also keeps
+     "clear filters" + the fixed speaker out of `Filters.Active`. kid pages
+     carry `<h1>{{.Kid}}</h1>` + a "milestones →" link to `/milestones#tom`
+     / `#louis` in the page head; navbar gained **tom** + **louis** links
+     (no "all quotes" link — step 6). tests: prefilter incl. mixed
+     conversations, dropdown hidden/present, pager + form + clear-filters
+     keep the path, month/search on kid pages, htmx fragment on `/tom`,
+     navbar links, milestones anchors. build/test/fmt/vet clean; smoke on
+     8099 against a copy of the prod db (prod itself untouched — deploy is
+     step 11).
+6. [x] web: landing page at `/` + list at `/quotes` + redirect old query urls
+   — done 2026-12-17: `GET /{$}` is now the quote-of-the-day landing
+     (`internal/web/landing.go` + template set `landing.html`): the pick is
+     deterministic — `store.DailyQuote(seed)` = **fnv-1a 64 of today's ISO
+     date (host tz) mod the total quote count → `LIMIT 1 OFFSET n` ordered by
+     id** — stable across reloads, changes at midnight. the full list moved
+     to `GET /quotes` = `handleList("/quotes", "")` (filters, pager urls
+     `/quotes?page=…`, htmx fragment unchanged); `/` with **any** query params
+     (old bookmarks) **301**s to the same params on `/quotes`; bare `/` is the
+     landing. navbar gained **all quotes**, landing links to tom/louis/
+     milestones/all quotes/+ add quote, "← all quotes" back links now point at
+     `/quotes`, delete redirects to `/quotes`. the pick is test-pinnable via
+     the new `web.clock` var. build/test/fmt/vet clean; smoke on 8099 against
+     a copy of the prod db (prod untouched — deploy is step 11).
+7. [x] web: pager viewport fix
+   — done 2026-12-17: `hx-swap="outerHTML show:#quotes-list:top"` on the pager
+     links + filter form in `internal/web/templates/list.html` — applies to
+     `/quotes`, `/tom`, `/louis` (all render the same listfragment); landing
+     has no pager, untouched. **picked `show:#quotes-list:top` over
+     `show:window:top`** because `.topbar` is not sticky (in-flow) — the
+     modifier lands exactly at the top of the fresh list instead of re-scrolling
+     past the page head + filter bar on every click; instant (no `smooth`).
+     verified against vendored htmx **2.0.4** (supports `show:sel:top`).
+     tests: `showTopSwap` const asserted on pager links (both pages) + the
+     filter form. build/test/fmt/vet clean; smoke on 8099 against a copy of
+     the prod db (modifier present, kid paths kept in fragment, static
+     assets, /healthz, 404) — actual scroll behavior is the mobile+desktop
+     eyeball step in acceptance.
+8. [x] web: tap-to-edit + icon copy button + toast
+   — done 2026-12-17: cards carry `data-id` (list, kid pages, landing — not
+     the quote page) → delegated document click in app.js navigates to
+     `/quotes/{id}/edit`, bailing on `a`/`button` clicks and non-collapsed
+     selections; the date link still goes to the quote view. copy is an
+     icon-only svg button (`aria-label="copy quote"`) whose **`data-copy`
+     attribute carries the shareable plain text rendered server-side** by the
+     new `plainFmt` template func (formatPlain: dateFmt date line, optional
+     context, `speaker: text` per line — html/template leaves newlines raw in
+     the quoted attribute and the browser decodes it all back verbatim, so
+     hebrew/nikud survive without js reconstructing anything). clipboard =
+     `navigator.clipboard.writeText` with a hidden-textarea
+     `execCommand('copy')` fallback (plain-http lan origin); one `#toast`
+     element in the layout (`aria-live="polite"`) says "copied ✓", re-clicks
+     refresh the timer, auto-hides after 2s. milestone cards untouched (no
+     data-id, no button). build/test/fmt/vet clean; smoke on 8099 vs a copy
+     of the prod db; actual tap/toast behavior is the mobile+desktop eyeball
+     step.
+9. [x] web: hebrew right-alignment + css
+   — done 2026-12-17: server-side detection in `internal/web/hebrew.go` —
+     the `heClass` template func returns `" he"` when **hebrew letters are
+     the majority of the letters** across the quote's context + all line
+     texts (speaker names excluded; digits/punct/space/symbols ignored —
+     `unicode.Is(unicode.Hebrew, …)`, same set as regexp `\p{Hebrew}`;
+     pure digits/punct → false). the class lands on `<article
+     class="quote…">` in listfragment, landing, quote page + milestone
+     cards; css `.quote.he { text-align: right }` (block-level, inherits to
+     date/context/lines — whatsapp-style). `dir="auto"` per element stays —
+     a hebrew card with an english line still renders that line's bidi
+     right. history/diff (`<details class="history">`) untouched. tests:
+     isHebrew/heClass table + rendering on /quotes, /quotes/{id},
+     /milestones, landing (pinned clock). build/test/fmt/vet clean; smoke
+     on 8099 vs a copy of the prod db — 22 hebrew vs 18 english cards on
+     /quotes (page 1+2), landing pick `he`, milestones 0 (all source
+     milestone texts are english). actual rtl reading is the mobile+desktop
+     eyeball step.
+10. [x] tests + curl smoke per step (`PORT=8099`), `gofmt`/`go vet` clean,
         cleanup of dev servers/tmp dbs
+        — done 2026-12-17: final consolidated sweep. full suite clean
+        (`go build`, `go test ./... -count=1`, `gofmt -l .` empty,
+        `go vet ./...`). end-to-end curl smoke on 8099 against a fresh
+        empty db (/tmp/opencode/quotes-step10.db): every page renders
+        (landing + quote of the day + links out, /quotes, /tom, /louis,
+        /milestones with seeded test rows — both sections, anchors,
+        "around …" approx dates, /quotes/new, quote view + history, edit
+        form), form create with inline new speaker → 303 redirect, api
+        single + bulk create, `?dedupe=true` re-post → 200 all skipped,
+        bad item in a chunk → 422 with index + nothing half-lands,
+        get/put/delete + 404s, user cookie stamps revisions, hebrew fts
+        (`q=רמיקוב` + `q=מספר`), speaker/month/from/to filters (web + api),
+        web + api paging, `/?…` → 301 preserving params, pager
+        `hx-swap="outerHTML show:#quotes-list:top"` + kid paths kept on
+        /tom,/louis, `data-id` + copy button + multiline `data-copy`
+        payload, `he` class on hebrew-dominant cards (7 on /quotes page 1,
+        quote page), htmx fragment has no `<html`, static assets with
+        correct content types, `/healthz` 200, bogus paths 404.
+        **nothing broken — no fixes needed** (three tooling mistakes of
+        my own, not app bugs: form line fields are **0-indexed**
+        (`speaker_0`/`text_0`); single-line greps miss the multiline
+        `data-copy` attribute; and a throwaway seeder run without an
+        explicit db path silently wrote to a **memory** db —
+        `store.Open("")` is in-memory, the `./quotes.db` default lives in
+        `cmd/quotes`). milestones had to be seeded into the dev
+        db via a throwaway `CreateMilestone` runner (no api yet — noted in
+        agents.md). cleanup done: server killed by exact pid, temp
+        db/binary/log removed, /tmp/opencode empty, prod container
+        untouched.
 11. [ ] commit + push, redeploy in coolify, verify prod (healthz, pages,
         db in the bind)
 

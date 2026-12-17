@@ -65,6 +65,9 @@ quotes    (id, quote_date -- ISO yyyy-mm-dd, the date it was said
 lines     (id, quote_id → quotes, position, speaker_id → speakers, text)
 revisions (id, quote_id → quotes, kind -- create|update|delete
            user, before_json, after_json, changed_at)
+milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
+           approx -- int flag: "~" dates → "around …", text, created_at)
+           -- from the source-file headers, one-time import (plan.md item 2)
 ```
 
 - **db location**: single sqlite file at `/data/quotes.db` inside the
@@ -81,7 +84,8 @@ revisions (id, quote_id → quotes, kind -- create|update|delete
 - migrations: embedded sql in `internal/store/migrations/`, tracked in
   `PRAGMA user_version`, run on every open. `001_init.sql` (schema, seed
   speakers סבא/לואי/תום), `002_fts.sql` (fts5), `003_dedupe.sql`
-  (content_hash + index). new schema changes get a new numbered migration —
+  (content_hash + index), `004_milestones.sql` (milestones table + index).
+  new schema changes get a new numbered migration —
   idempotent, with a backfill for pre-existing rows if needed.
 - **history/diff**: store full json snapshots in `revisions` (create = after
   only, delete = before only) and render a field-level diff in the ui. storing
@@ -112,6 +116,35 @@ revisions (id, quote_id → quotes, kind -- create|update|delete
   positions renumbered). `FindDuplicate` is the lookup; create/update both
   (re)write the hash so it can't drift. rows from before the column get
   backfilled on every open (idempotent, indexed no-op).
+- **milestones** (`004_milestones.sql`, `internal/store/milestones.go`):
+  `CreateMilestone(kid, date, approx, text)` validates kid ∈ {tom, louis}
+  (english lowercase — not the hebrew speaker names), yyyy-mm-dd date,
+  non-empty text; created_at is stamped in go. `ListMilestones()` returns
+  all ordered by kid, date, id (louis before tom alphabetically — the page
+  groups into its own sections). no revisions/dedupe/fts for milestones:
+  db-first, one-time import for now.
+- **milestones import (2026-12-17, done)**: 60 rows in prod (28 louis +
+  32 tom), one per source line, imported with a throwaway
+  `CreateMilestone` runner (not kept in the repo — `internal/` can't be
+  imported from outside the module, so it lived in a temp dir inside the
+  repo and was deleted). re-imports skip by kid+date+text (idempotent).
+  birth lines are each kid's first entry, time + weight kept in the text:
+  louis "born at 13:16, 2.726kg" (2022-06-24), tom "born 6:14, 3.042kg"
+  (2019-04-23) — **tom is the older kid**; plan.md quoted the birth lines
+  in an order that reads as swapped, the files rule.
+  source quirks kept verbatim: louis planks entry dated `13/03/2024` in
+  the file → imported **2023-03-13** (sits between 13/01/2023 and
+  18/03/2023); `~`-dates → `approx=1` (louis 2023-03-20, tom 2020-03-28);
+  tom's "Firrst step after standing up from the floor" typo kept as-is;
+  Tom.md's markdown trailing double-spaces collapsed; curly quotes and
+  hebrew gershayim (״אבא״) preserved.
+- **quote of the day** (`internal/store/quotes.go`): `DailyQuote(seed)`
+  returns the deterministic pick for a seed string (the web layer passes
+  today's host-tz ISO date): **fnv-1a 64-bit hash of the seed mod the total
+  quote count → the quote at `LIMIT 1 OFFSET n` ordered by id**. stable
+  within a day, changes at midnight, never random per load; `ErrNotFound`
+  on an empty store. ids can have gaps after deletes, so the offset query
+  is real (`ORDER BY id LIMIT 1 OFFSET n`), not `id = n+1`.
 - `Validate` is exported (same rules as the write path) so the api can answer
   422 before writing.
 - `store.Snapshot` is the full before/after content stored in revisions;
@@ -127,21 +160,102 @@ revisions (id, quote_id → quotes, kind -- create|update|delete
   `"GET /quotes/{id}"`, …) in `internal/web`; `cmd/quotes/main.go` just wires
   store + web.
 - templates parsed once at startup from `go:embed`
-  (`internal/web/templates/{layout,shared,list,quote,form}.html`), one set
-  per page + `shared.html` partials (`lines`, `linerow`).
-- htmx patterns: pager links `hx-get="/?page=N" hx-target="#quotes-list"
-  hx-swap="outerHTML" hx-push-url="true"`; filter form `hx-get` +
-  `hx-trigger="submit"`. server renders only the `listfragment` when
-  `HX-Request: true`, full page otherwise — and everything works without
-  htmx too (plain form get). 20 quotes/page.
-- pages: `/` (list, newest first, paginated, filter bar), `/quotes/new`,
-  `/quotes/{id}` (quote rendered like the prompt.md example + change history
-  + edit/delete), `/quotes/{id}/edit`.
-- filter bar (`list.html`): speaker dropdown, month dropdown (label
-  `december 2025`), search box. pager links are built server-side with the
-  current filters via `pageURL(page, params)`.
+  (`internal/web/templates/{layout,shared,list,quote,form,milestones,landing}.html`),
+  one set per page + `shared.html` partials (`lines`, `linerow`).
+- htmx patterns: pager links `hx-get="/quotes?page=N" hx-target="#quotes-list"
+  hx-swap="outerHTML show:#quotes-list:top" hx-push-url="true"`; filter form `hx-get` +
+  `hx-trigger="submit"` + the same `show:` modifier. server renders only the
+  `listfragment` when `HX-Request: true`, full page otherwise — and everything
+  works without htmx too (plain form get). 20 quotes/page.
+- **htmx swap modifier (pager viewport)**: every pager link + the filter form
+  in `internal/web/templates/list.html` use
+  `hx-swap="outerHTML show:#quotes-list:top"` — after the outerHTML swap the
+  fresh list's top is scrolled into view (htmx 2.0.4 resolves the selector in
+  the new content). chosen over `show:window:top` because `.topbar` is **not
+  sticky** (in-flow, no overlay), so showing `#quotes-list` lands exactly at
+  the top of the fresh page without re-scrolling past the page head +
+  filters. instant by default — no `smooth` modifier anywhere. tests assert
+  the exact `hx-swap` string via the `showTopSwap` const in `web_test.go`.
+- pages: `/` (**landing** — quote of the day, see below), `/quotes` (the full
+  list, newest first, paginated, filter bar), `/tom` + `/louis` (preset lists —
+  same view filtered to quotes with ≥1 line by תום / לואי, mixed
+  conversations included), `/quotes/new`, `/quotes/{id}` (quote rendered like
+  the prompt.md example + change history + edit/delete), `/quotes/{id}/edit`,
+  `/milestones` (read-only, per-kid milestone sections).
+- **landing page** (`GET /{$}`, `internal/web/landing.go` + `landing.html`
+  template set): **quote of the day** = `store.DailyQuote(seed)` with seed =
+  today's ISO date in the **host tz** (the `web.clock` var — tests pin it).
+  the pick is deterministic: **fnv-1a (64-bit) of the seed mod the total quote
+  count → `LIMIT 1 OFFSET n` ordered by id** — stable across reloads within a
+  day, changes at midnight, never random per load. empty store → empty landing
+  with an add link. the quote card links to `/quotes/{id}`; below it quick
+  links (`.landing-links` cards): tom, louis, milestones, all quotes, + add
+  quote — every page is reachable from the landing. **`/` with any query
+  params redirects (301, permanent — the list is never coming back to `/`) to
+  the same params on `/quotes`**; bare `/` (no params) is the landing.
+- **kid pages** (`/tom`, `/louis`): `handleList(basePath, speaker)` is an
+  http.HandlerFunc closure taking a base path + fixed speaker — `/quotes` is
+  `handleList("/quotes", "")`, the all-quotes list (the landing lives at `/`).
+  the preset is just a fixed `store.Filter{Speaker}`
+  set from the path (the `?speaker=` query param is ignored on kid pages);
+  `pageURL(path, page, params)` keeps the path in pager urls
+  (`/tom?page=2&q=…`), the filter form `action`/`hx-get` is
+  `Filters.BasePath` so filtering a kid page stays on it, and the fixed
+  speaker never appears as a url param. the speaker dropdown is hidden via
+  `{{if not .Filters.FixedSpeaker}}` in `list.html` (month + search stay);
+  `FixedSpeaker` also keeps the preset out of `Filters.Active` (empty state +
+  "clear filters" only react to month/q, and the clear link points at
+  `BasePath` = the kid path). kid pages render `<h1>{{.Kid}}</h1>` (from
+  `listView.Kid`, set when fixed) plus a "milestones →" link to
+  `/milestones#tom` / `#louis` in the page head (`.page-head-title` wrapper
+  in style.css). htmx fragment behavior identical (`HX-Request` →
+  listfragment only).
+- **milestones page** (`GET /milestones`, `internal/web/milestones.go` +
+  `milestones.html` set): one `<section id="…">` per kid, **tom first then
+  louis** (older kid first — the handler groups `ListMilestones()` by kid
+  itself, so the store's alphabetical kid order doesn't matter), entries
+  chronological ascending so each section opens with the birth line.
+  exact dates via `dateFmt`; `approx=1` dates render **"around march 2023"**
+  (new `dateFmtMonth` func — lowercase month + year, no weekday/day).
+  the text element carries `dir="auto"` like quote text. anchors `#tom` /
+  `#louis` exist and are linked from the kid pages. navbar
+  (`layout.html`) `.topbar-nav` has **tom**, **louis**, **milestones** +
+  **all quotes** (→ `/quotes`) links. "+ add quote" lives in the list page
+  head; "← all quotes" back links (quote + milestones pages) point at
+  `/quotes`.
+- **tap-to-edit + copy button** (step 8): quote cards on the list, kid pages
+  and landing carry **`data-id`** and open **`/quotes/{id}/edit`** when tapped
+  — `static/app.js` has a delegated **document-level** click handler on
+  `.quote[data-id]` (document level so htmx-swapped list fragments get it
+  too); it **bails on clicks inside `a`/`button`** (the date link still goes
+  to the quote view) and on **non-collapsed text selections**
+  (`window.getSelection().isCollapsed`). the quote page card and milestone
+  cards have **no `data-id`** — no tap there (`.quote[data-id]` also gives
+  tappable cards `cursor: pointer` in css without touching milestones).
+- **copy payload travels in a `data-copy` attribute rendered server-side**:
+  the `copybtn` partial in `shared.html` is an icon-only svg button
+  (**`aria-label="copy quote"` + `title`**, no text) rendered once per card
+  (listfragment, landing) and on the quote page; its `data-copy` holds the
+  shareable plain text from the **`plainFmt` template func →
+  `formatPlain(v any)`** in `web.go`: `dateFmt` date line, then context (as
+  stored) if present, then `speaker: ` + text per line — the same shape as
+  the quote page. html/template escapes quotes but **leaves newlines raw**
+  inside the quoted attribute and the browser decodes it back verbatim, so
+  hebrew + nikud survive without js reconstructing formatting.
+- **clipboard + toast**: `app.js` copies via `navigator.clipboard.writeText`
+  with a **hidden-textarea `execCommand('copy')` fallback** (needed on the
+  plain-http lan origin where the async clipboard api is unavailable /
+  insecure-context). one **`#toast` div in `layout.html`
+  (`aria-live="polite"`, `hidden`)** says "copied ✓" — `textContent` swap +
+  2s auto-hide timer that **re-clicks refresh** (single element reused).
+- filter bar (`list.html`): speaker dropdown (hidden on kid pages — see
+  above), month dropdown (label `december 2025`), search box. pager links are
+  built server-side with the current filters via `pageURL(path, page, params)`.
 - **line rows in the form**: numbered fields `speaker_N`, `speaker_new_N`,
-  `text_N`; `static/app.js` clones the last row for "+ add line" and
+  `text_N` — **N is 0-indexed** (`speaker_0`, `text_0`, …; the template's
+  `{{.Idx}}` starts at 0), easy to get wrong when hand-curling the form
+  post: starting at `speaker_1` silently posts zero lines → 422.
+  `static/app.js` clones the last row for "+ add line" and
   renumbers after add/remove so fields stay contiguous. the "+ new speaker…"
   select option posts value `__new__` plus the typed name in `speaker_new_N`;
   unknown speakers are auto-created by the store.
@@ -152,6 +266,23 @@ revisions (id, quote_id → quotes, kind -- create|update|delete
   unknown values and stamps it on every revision.
 - **bidi**: page is `lang=en dir=ltr`; every quote text/speaker/context
   element carries `dir="auto"` so hebrew and english lines render correctly.
+- **hebrew right-alignment** (`internal/web/hebrew.go`): server-side —
+  the `heClass` template func counts letters across the quote's context +
+  all line texts (speaker names excluded) and returns `" he"` when
+  **hebrew letters are the majority** (`unicode.Is(unicode.Hebrew, …)` =
+  `\p{Hebrew}`; digits/punct/space ignored, so "13:16, 2.726" → not
+  hebrew). the class lands on the card in `list.html`, `landing.html`,
+  `quote.html` + `milestones.html`: `<article class="quote{{heClass .}}">`
+  (quote page: `class="quote single{{heClass .Quote}}"`; accepts
+  store.Quote, *store.Quote and store.Milestone). css: one rule,
+  `.quote.he { text-align: right }` in style.css — block-level, inherits
+  to date/context/lines, whatsapp-style. alignment and bidi are separate:
+  `dir="auto"` per element stays, so a hebrew card with an english line
+  renders that line's bidi correctly while the block is right-aligned.
+  the history/diff view (`<details class="history">`) is untouched.
+  all 60 milestone source texts are english, so `/milestones` currently
+  shows 0 `he` cards — the class shows up only if hebrew milestones are
+  ever added db-first.
 - static assets live under `/static/…` (`/static/htmx.min.js`,
   `/static/style.css`, `/static/app.js`) — easy to curl the bare filenames by
   mistake and get a 404.
@@ -197,6 +328,24 @@ revisions (id, quote_id → quotes, kind -- create|update|delete
   (all skipped), hebrew fts finds nikud-differing text (רמיקוב→רמיקוּבּ),
   speaker+date filters work. import json kept nowhere — content lives in the
   db; sources remain in `~/Dropbox/quotes`.
+- **qa audit (2026-12-17, done — `qa-report.md`)**: db vs sources reconciled
+  end to end — 209 source entries ↔ 209 quotes (tom: 124 date-headers, the
+  14/02/2023 block split into 2 quotes; louis: 80 headers + 3 word-list
+  quotes + the second, undated 31/10/2025 halloween block), 0 missing /
+  0 extra / no duplicate contents. one divergence fixed via
+  `PUT /api/quotes/182`: the import dropped the stage direction
+  `(אדם עושה פרצופים של לא יכול לדבר)` — restored as an אבא line folded
+  to the speaker (same pattern as id 15's `(מתחילה לזמזם…)`). verbatim
+  diffs vs the sources are deliberate normalizations, itemized in the
+  report: source typo fixes (id 97 `someone someone`, id 147 stray leading
+  comma, id 199 `מתחת החדר אוכל`→`מתחת לחדר האוכל`, id 94 `את הcore`→
+  `את ה core`), key-phrase pronoun rewrites (ids 9, 54, 164), ellipsis
+  divider lines dropped (ids 124, 176), word-lists joined onto one line.
+  gotchas found in the sources: tom's `22/2/2023`+`27/2/2023` single-digit
+  months; louis's second 31/10/2025 halloween entry has no date header;
+  the `06/11/2026` entry sits after `01/12/2026` in the file — the app
+  sorts by date, so file order ≠ page order (this is likely what made the
+  db "not line up" for natalie, plus milestones having no ui yet).
 
 ## testing
 
@@ -206,7 +355,10 @@ revisions (id, quote_id → quotes, kind -- create|update|delete
 - web tests (`internal/web/web_test.go`, httptest + in-memory store): empty
   state, list rendering incl. hebrew, create flow with inline new-speaker,
   validation error keeps input, update+delete, htmx fragment, pagination
-  links, 404s, healthz, user cookie.
+  links, 404s, healthz, user cookie, kid-page prefilter/path-keeping,
+  milestones page, **landing** (pick deterministic via the `web.clock` pin —
+  same day same quote, ≥2 distinct picks across a fixed 365-day range; links
+  out; empty state) **and the `/?…` → 301 `/quotes?…` redirect**.
 - api tests (`internal/web/api_test.go`): single + bulk create, dedupe skip
   incl. mixed chunk, validation + chunk atomicity, list/filters/paging/bad
   params, speakers, put/delete/404s, user resolution body→cookie→adam.
@@ -280,6 +432,32 @@ revisions (id, quote_id → quotes, kind -- create|update|delete
 
 - **port 8080 is taken** on this host — dev/smoke servers run on **8099**;
   kill them + remove temp dbs before ending a session.
+- **`store.Open("")` → in-memory db, not a file** — the `./quotes.db`
+  default lives in `cmd/quotes/main.go` (which reads `QUOTES_DB`), not in
+  the store. a throwaway helper program that does
+  `store.Open(os.Getenv("QUOTES_DB"))` with the var unset **silently
+  succeeds against a memory db** — rows print as created, then vanish:
+  exactly what bit the step-10 smoke (milestones "imported", page still
+  empty). always pass an explicit path (`/tmp/opencode/…`) in throwaway
+  runners; nothing ever lands in a stray repo-root `quotes.db`.
+- **grep/smoke artifacts on rendered pages**: the `data-copy` attribute
+  spans multiple lines (raw newlines are legal inside a quoted html
+  attribute, by design — see copy button), so single-line
+  `grep -oE 'data-copy="[^"]*"'` never matches; strip newlines first
+  (`tr '\n' ' '`) or grep for `aria-label="copy quote"`. likewise `grep -c`
+  counts matching *lines*, not occurrences — the data-copy payload
+  duplicates every line's text, so counts come out ×2 per card.
+- **seeding milestones for smoke tests** (no api yet): same throwaway
+  pattern as the import — temp `main.go` in a dir inside the repo (imports
+  `quotes/internal/store` fine, same module), `CreateMilestone(kid, date,
+  approx, text)`, run with `QUOTES_DB` pointed at the dev db, delete the
+  dir afterwards.
+- **a host process named `quotes` is the prod container** (coolify runs it
+  as uid 1000, exe `/usr/local/bin/quotes`, cwd = the dropbox bind) — broad
+  `pkill`/`pgrep` patterns like `pkill -x quotes` kill **prod** (docker
+  restarts it, but that's downtime). kill a dev server by its exact pid or
+  its `/tmp/go-build…/exe/quotes` path, never by the bare name; `pkill -f`
+  patterns can also match the shell running them (kills your own command).
 - `go` is not on the default path (`~/sdk/go/bin`).
 - pasting multiline `curl -d '…json…'` into a terminal puts raw newlines
   inside json strings → `{"error":"invalid character '\n' in string literal"}`.

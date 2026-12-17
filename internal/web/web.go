@@ -31,11 +31,18 @@ type Server struct {
 // New parses all templates once. Since they're embedded this can only fail
 // at build/test time, never in production.
 func New(st *store.Store) (*Server, error) {
-	funcs := template.FuncMap{"dateFmt": formatDate}
+	funcs := template.FuncMap{
+		"dateFmt":      formatDate,
+		"dateFmtMonth": formatDateMonth,
+		"plainFmt":     formatPlain,
+		"heClass":      heClass,
+	}
 	sets := map[string][]string{
-		"list":  {"templates/layout.html", "templates/shared.html", "templates/list.html"},
-		"quote": {"templates/layout.html", "templates/shared.html", "templates/quote.html"},
-		"form":  {"templates/layout.html", "templates/shared.html", "templates/form.html"},
+		"list":       {"templates/layout.html", "templates/shared.html", "templates/list.html"},
+		"quote":      {"templates/layout.html", "templates/shared.html", "templates/quote.html"},
+		"form":       {"templates/layout.html", "templates/shared.html", "templates/form.html"},
+		"milestones": {"templates/layout.html", "templates/shared.html", "templates/milestones.html"},
+		"landing":    {"templates/layout.html", "templates/shared.html", "templates/landing.html"},
 	}
 	tmpl := make(map[string]*template.Template, len(sets))
 	for name, files := range sets {
@@ -52,13 +59,22 @@ func New(st *store.Store) (*Server, error) {
 func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.FS(static.FS))))
-	mux.HandleFunc("GET /{$}", s.handleList)
+	// landing: the deterministic quote of the day. the full list lives at
+	// /quotes; / with any query params (old bookmarks) redirects there.
+	mux.HandleFunc("GET /{$}", s.handleLanding)
+	// preset list views: the same list filtered to quotes with ≥1 line by
+	// the kid (תום / לואי) — mixed conversations show up too. the path stays
+	// in the filter form + pager urls; the speaker dropdown is hidden.
+	mux.HandleFunc("GET /quotes", s.handleList("/quotes", ""))
+	mux.HandleFunc("GET /tom", s.handleList("/tom", "תום"))
+	mux.HandleFunc("GET /louis", s.handleList("/louis", "לואי"))
 	mux.HandleFunc("GET /quotes/new", s.handleNew)
 	mux.HandleFunc("POST /quotes/new", s.handleCreate)
 	mux.HandleFunc("GET /quotes/{id}", s.handleQuote)
 	mux.HandleFunc("GET /quotes/{id}/edit", s.handleEdit)
 	mux.HandleFunc("POST /quotes/{id}/edit", s.handleUpdate)
 	mux.HandleFunc("POST /quotes/{id}/delete", s.handleDelete)
+	mux.HandleFunc("GET /milestones", s.handleMilestones)
 	// json api for scripts + the llm import (no auth — vpn only)
 	mux.HandleFunc("GET /api/speakers", s.apiSpeakers)
 	mux.HandleFunc("GET /api/quotes", s.apiListQuotes)
@@ -73,7 +89,7 @@ func (s *Server) Routes() http.Handler {
 }
 
 // render executes the named template of the named set ("list", "quote",
-// "form") with the given status code.
+// "form", "milestones", "landing") with the given status code.
 func (s *Server) render(w http.ResponseWriter, code int, set, tmplName string, data any) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(code)
@@ -105,8 +121,13 @@ func newBase(r *http.Request) baseView {
 	return baseView{User: userFromRequest(r), Users: store.Users}
 }
 
-// today is the default value for the date field on the add form.
-func today() string { return time.Now().Format("2006-01-02") }
+// clock is the package's time source — a var so tests can pin "today" (the
+// landing pick and the add-form default date depend on it).
+var clock = time.Now
+
+// today is the default value for the date field on the add form, and the seed
+// for the quote of the day (host tz ISO date).
+func today() string { return clock().Format("2006-01-02") }
 
 // formatDate renders an ISO date like the example in prompt.md:
 // "sunday 12th december 2025" (lowercase english, computed weekday).
@@ -121,6 +142,16 @@ func formatDate(iso string) string {
 		strings.ToLower(t.Month().String()),
 		t.Year(),
 	)
+}
+
+// formatDateMonth renders an ISO date as "march 2023" — the fuzzy month-year
+// form for approximate ("~") milestone dates, shown as "around march 2023".
+func formatDateMonth(iso string) string {
+	t, err := time.Parse("2006-01-02", iso)
+	if err != nil {
+		return iso // not a real date; show it raw rather than nothing
+	}
+	return fmt.Sprintf("%s %d", strings.ToLower(t.Month().String()), t.Year())
 }
 
 // formatTime renders a stored timestamp like "17 dec 2026, 14:32 utc".
@@ -148,6 +179,42 @@ func ordinal(n int) string {
 		return "rd"
 	}
 	return "th"
+}
+
+// formatPlain renders a quote as shareable plain text, the same shape as the
+// quote page: dateFmt date line, optional context, then "speaker: text" per
+// line. It goes verbatim into the copy button's data-copy attribute (the go
+// template escapes it there; the browser decodes it back), so js never has to
+// reconstruct the formatting — hebrew and nikud survive as stored.
+//
+// Accepts a *store.Quote as well as a store.Quote: the landing template's
+// with-block passes the pointer, the list and quote pages pass the value.
+func formatPlain(v any) string {
+	var q store.Quote
+	switch t := v.(type) {
+	case store.Quote:
+		q = t
+	case *store.Quote:
+		if t == nil {
+			return ""
+		}
+		q = *t
+	default:
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(formatDate(q.Date))
+	if q.Context != "" {
+		b.WriteString("\n")
+		b.WriteString(q.Context)
+	}
+	for _, l := range q.Lines {
+		b.WriteString("\n")
+		b.WriteString(l.Speaker)
+		b.WriteString(": ")
+		b.WriteString(l.Text)
+	}
+	return b.String()
 }
 
 // pathID parses the {id} path value into a quote id.

@@ -52,6 +52,20 @@ body {
 	color: var(--accent);
 }
 
+.topbar-nav {
+	display: flex;
+	gap: 0.9rem;
+}
+
+.topbar-nav a {
+	font-size: 0.95rem;
+	text-decoration: none;
+}
+
+.topbar-nav a:hover {
+	text-decoration: underline;
+}
+
 .user-picker {
 	font-size: 0.9rem;
 	color: var(--muted);
@@ -77,15 +91,35 @@ h1 {
 	margin: 0;
 }
 
+.page-head-title {
+	display: flex;
+	align-items: baseline;
+	gap: 0.5rem;
+}
+
 /* quote cards */
 
 .quote {
+	position: relative; /* the copy glyph sits in the corner */
 	background: var(--card);
 	border: 1px solid var(--border);
 	border-radius: 10px;
 	padding: 1rem 1.1rem;
 	margin: 0 0 1rem;
 	box-shadow: 0 1px 2px rgba(60, 50, 40, 0.05);
+}
+
+/* tappable cards (data-id) read as tappable; milestone cards don't have it */
+.quote[data-id] {
+	cursor: pointer;
+}
+
+/* hebrew-dominant cards read best right-aligned (whatsapp-style rtl
+   message); english-only cards keep the default left alignment. this is
+   block-level only — the per-element dir="auto" still handles each line's
+   bidi, so a hebrew card with an english line renders that line correctly. */
+.quote.he {
+	text-align: right;
 }
 
 .quote .date {
@@ -108,6 +142,51 @@ h1 {
 	margin: 0 0 0.4rem;
 	color: var(--muted);
 	font-size: 0.9rem;
+}
+
+/* icon-only copy button, tucked into the card's top-right corner */
+.quote > .copy {
+	position: absolute;
+	top: 0.6rem;
+	right: 0.7rem;
+	display: inline-flex;
+	padding: 0.3rem;
+	border: none;
+	background: none;
+	color: var(--muted);
+	font: inherit;
+	line-height: 0;
+	cursor: pointer;
+	border-radius: 6px;
+}
+
+.quote > .copy:hover {
+	color: var(--accent);
+}
+
+.quote > .copy svg {
+	display: block;
+}
+
+/* "copied ✓" toast — one element in the layout, toggled by app.js */
+.toast {
+	position: fixed;
+	bottom: 1.25rem;
+	left: 50%;
+	transform: translateX(-50%);
+	background: var(--ink);
+	color: var(--bg);
+	padding: 0.4rem 0.95rem;
+	border-radius: 999px;
+	font-size: 0.9rem;
+	box-shadow: 0 2px 10px rgba(60, 50, 40, 0.3);
+	z-index: 10;
+}
+
+/* milestone cards: a date (or "around …") plus one text line */
+.quote p.text {
+	margin: 0.15rem 0 0;
+	overflow-wrap: anywhere;
 }
 
 .line {
@@ -173,6 +252,15 @@ h1 {
 	justify-content: space-between;
 	gap: 0.5rem;
 	margin: 1rem 0;
+}
+
+/* landing: quick links under the quote of the day */
+
+.landing-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin: 1.25rem 0 0;
 }
 
 /* filter bar */

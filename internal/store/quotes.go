@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"strings"
 	"time"
 )
@@ -212,6 +213,31 @@ func (s *Store) DeleteQuote(id int64, user string) error {
 
 // GetQuote returns one quote with its ordered lines.
 func (s *Store) GetQuote(id int64) (Quote, error) {
+	return getQuoteTx(s.db, id)
+}
+
+// DailyQuote returns the deterministic "quote of the day" for a seed string —
+// the caller passes today's ISO date. fnv-1a (64-bit) of the seed modulo the
+// total quote count picks the offset into quotes ordered by id, so the pick
+// is stable across reloads within a day, changes at midnight, and is never
+// random per load. ErrNotFound when there are no quotes.
+func (s *Store) DailyQuote(seed string) (Quote, error) {
+	var count int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM quotes`).Scan(&count); err != nil {
+		return Quote{}, err
+	}
+	if count == 0 {
+		return Quote{}, ErrNotFound
+	}
+	h := fnv.New64a()
+	h.Write([]byte(seed))
+	var id int64
+	if err := s.db.QueryRow(
+		`SELECT id FROM quotes ORDER BY id LIMIT 1 OFFSET ?`,
+		h.Sum64()%uint64(count),
+	).Scan(&id); err != nil {
+		return Quote{}, err
+	}
 	return getQuoteTx(s.db, id)
 }
 

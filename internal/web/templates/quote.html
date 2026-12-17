@@ -1,5 +1,6 @@
 {{define "content"}}
-<article class="quote single">
+<article class="quote single{{heClass .Quote}}">
+	{{template "copybtn" .Quote}}
 	<p class="date">{{dateFmt .Quote.Date}}</p>
 	{{with .Quote.Context}}<p class="context" dir="auto">{{.}}</p>{{end}}
 	{{template "lines" .Quote.Lines}}
@@ -38,5 +39,5 @@
 	</ol>
 </details>
 
-<p class="back"><a href="/">← all quotes</a></p>
+<p class="back"><a href="/quotes">← all quotes</a></p>
 {{end}}

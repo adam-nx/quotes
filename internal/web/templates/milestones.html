@@ -1,0 +1,17 @@
+{{define "content"}}
+<h1>milestones</h1>
+{{range .Sections}}
+<section class="kid" id="{{.Kid}}">
+	<h2>{{.Title}}</h2>
+	{{range .Milestones}}
+	<article class="quote{{heClass .}}">
+		<p class="date">{{if .Approx}}around {{dateFmtMonth .Date}}{{else}}{{dateFmt .Date}}{{end}}</p>
+		<p class="text" dir="auto">{{.Text}}</p>
+	</article>
+	{{else}}
+	<p class="muted">none yet.</p>
+	{{end}}
+</section>
+{{end}}
+<p class="back"><a href="/quotes">← all quotes</a></p>
+{{end}}

@@ -3,6 +3,7 @@ package store
 import (
 	"errors"
 	"testing"
+	"time"
 )
 
 // exampleQuote is the sample quote from prompt.md.
@@ -311,6 +312,56 @@ func TestDeleteQuoteNotFound(t *testing.T) {
 	st := openTestStore(t)
 	if err := st.DeleteQuote(999, "adam"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("expected ErrNotFound, got %v", err)
+	}
+}
+
+func TestDailyQuote(t *testing.T) {
+	st := openTestStore(t)
+	// empty store: no pick, not a panic
+	if _, err := st.DailyQuote("2026-12-17"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("empty store: expected ErrNotFound, got %v", err)
+	}
+
+	dates := []string{"2025-01-01", "2025-06-15", "2025-12-12"}
+	for _, d := range dates {
+		q := exampleQuote()
+		q.Date = d
+		if err := st.CreateQuote(&q, "adam"); err != nil {
+			t.Fatalf("create %s: %v", d, err)
+		}
+	}
+
+	// same seed → same quote, with its lines
+	q, err := st.DailyQuote("2026-12-17")
+	if err != nil {
+		t.Fatalf("daily quote: %v", err)
+	}
+	again, err := st.DailyQuote("2026-12-17")
+	if err != nil {
+		t.Fatalf("daily quote again: %v", err)
+	}
+	if q.ID != again.ID {
+		t.Errorf("same seed picked %d then %d", q.ID, again.ID)
+	}
+	if len(q.Lines) != 4 {
+		t.Errorf("daily quote lines not loaded: %+v", q.Lines)
+	}
+
+	// different seeds land on quotes that exist, and differ across days
+	seen := map[int64]bool{q.ID: true}
+	for i := 0; i < 365; i++ {
+		seed := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, i).Format("2006-01-02")
+		pick, err := st.DailyQuote(seed)
+		if err != nil {
+			t.Fatalf("daily quote %s: %v", seed, err)
+		}
+		if pick.Date != dates[0] && pick.Date != dates[1] && pick.Date != dates[2] {
+			t.Fatalf("pick %s not one of the quotes", pick.Date)
+		}
+		seen[pick.ID] = true
+	}
+	if len(seen) < 2 {
+		t.Errorf("picks should differ across days, saw %v", seen)
 	}
 }
 

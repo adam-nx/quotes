@@ -1,14 +1,17 @@
 {{define "content"}}
 <div class="page-head">
-	<h1>quotes</h1>
+	<div class="page-head-title">
+		<h1>{{if .Kid}}{{.Kid}}{{else}}quotes{{end}}</h1>
+		{{if .Kid}}<a class="muted" href="/milestones#{{.Kid}}">milestones →</a>{{end}}
+	</div>
 	<a class="btn primary" href="/quotes/new">+ add quote</a>
 </div>
-<form class="filters" method="get" action="/"
-	hx-get="/" hx-trigger="submit" hx-target="#quotes-list" hx-swap="outerHTML" hx-push-url="true">
-	<select name="speaker" aria-label="filter by speaker" dir="auto">
+<form class="filters" method="get" action="{{.Filters.BasePath}}"
+	hx-get="{{.Filters.BasePath}}" hx-trigger="submit" hx-target="#quotes-list" hx-swap="outerHTML show:#quotes-list:top" hx-push-url="true">
+	{{if not .Filters.FixedSpeaker}}<select name="speaker" aria-label="filter by speaker" dir="auto">
 		<option value="">all speakers</option>
 		{{range .Filters.Speakers}}<option value="{{.Name}}"{{if eq .Name $.Filters.Speaker}} selected{{end}}>{{.Name}}</option>{{end}}
-	</select>
+	</select>{{end}}
 	<select name="month" aria-label="filter by month">
 		<option value="">all months</option>
 		{{range .Filters.Months}}<option value="{{.Value}}"{{if eq .Value $.Filters.Month}} selected{{end}}>{{.Label}}</option>{{end}}
@@ -22,7 +25,8 @@
 {{define "listfragment"}}
 <div id="quotes-list">
 	{{range .Quotes}}
-	<article class="quote">
+	<article class="quote{{heClass .}}" data-id="{{.ID}}">
+		{{template "copybtn" .}}
 		<p class="date"><a href="/quotes/{{.ID}}">{{dateFmt .Date}}</a></p>
 		{{with .Context}}<p class="context" dir="auto">{{.}}</p>{{end}}
 		{{template "lines" .Lines}}
@@ -32,14 +36,14 @@
 	{{else}}<p class="empty">no quotes yet. <a href="/quotes/new">add the first one</a>.</p>{{end}}
 	{{end}}
 
-	{{if .Filters.Active}}<p class="clear-filters"><a class="btn" href="/">clear filters</a></p>{{end}}
+	{{if .Filters.Active}}<p class="clear-filters"><a class="btn" href="{{.Filters.BasePath}}">clear filters</a></p>{{end}}
 
 	{{if or .HasNewer .HasOlder}}
 	<nav class="pager">
 		{{if .HasNewer}}<a class="btn" href="{{.NewerURL}}"
-			hx-get="{{.NewerURL}}" hx-target="#quotes-list" hx-swap="outerHTML" hx-push-url="true">← newer</a>{{end}}
+			hx-get="{{.NewerURL}}" hx-target="#quotes-list" hx-swap="outerHTML show:#quotes-list:top" hx-push-url="true">← newer</a>{{end}}
 		{{if .HasOlder}}<a class="btn" href="{{.OlderURL}}"
-			hx-get="{{.OlderURL}}" hx-target="#quotes-list" hx-swap="outerHTML" hx-push-url="true">older →</a>{{end}}
+			hx-get="{{.OlderURL}}" hx-target="#quotes-list" hx-swap="outerHTML show:#quotes-list:top" hx-push-url="true">older →</a>{{end}}
 	</nav>
 	{{end}}
 </div>

@@ -1,0 +1,21 @@
+{{define "content"}}
+<h1>quote of the day</h1>
+{{with .Quote}}
+<article class="quote single{{heClass .}}" data-id="{{.ID}}">
+	{{template "copybtn" .}}
+	<p class="date"><a href="/quotes/{{.ID}}">{{dateFmt .Date}}</a></p>
+	{{with .Context}}<p class="context" dir="auto">{{.}}</p>{{end}}
+	{{template "lines" .Lines}}
+</article>
+<p class="back"><a href="/quotes/{{.ID}}">open this quote →</a></p>
+{{else}}
+<p class="empty">no quotes yet. <a href="/quotes/new">add the first one</a>.</p>
+{{end}}
+<nav class="landing-links">
+	<a class="btn" href="/tom">tom</a>
+	<a class="btn" href="/louis">louis</a>
+	<a class="btn" href="/milestones">milestones</a>
+	<a class="btn" href="/quotes">all quotes</a>
+	<a class="btn primary" href="/quotes/new">+ add quote</a>
+</nav>
+{{end}}

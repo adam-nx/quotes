@@ -11,6 +11,12 @@
 <body>
 	<header class="topbar">
 		<a class="brand" href="/">quotes</a>
+		<nav class="topbar-nav">
+			<a href="/tom">tom</a>
+			<a href="/louis">louis</a>
+			<a href="/milestones">milestones</a>
+			<a href="/quotes">all quotes</a>
+		</nav>
 		<label class="user-picker">adding as
 			<select id="user-select" title="who's adding?">
 				{{range .Users}}<option value="{{.}}"{{if eq . $.User}} selected{{end}}>{{.}}</option>{{end}}
@@ -20,5 +26,6 @@
 	<main class="wrap">
 		{{template "content" .}}
 	</main>
+	<div id="toast" class="toast" aria-live="polite" hidden></div>
 </body>
 </html>
