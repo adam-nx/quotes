@@ -131,7 +131,7 @@ func TestListQuotesNewestFirst(t *testing.T) {
 			t.Fatalf("create %s: %v", d, err)
 		}
 	}
-	got, err := st.ListQuotes(2, 0)
+	got, err := st.ListQuotes(Filter{}, 2, 0)
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
@@ -145,7 +145,7 @@ func TestListQuotesNewestFirst(t *testing.T) {
 		t.Errorf("lines not loaded for %v: %+v", got[0].Date, got[0].Lines)
 	}
 
-	got, err = st.ListQuotes(2, 2)
+	got, err = st.ListQuotes(Filter{}, 2, 2)
 	if err != nil {
 		t.Fatalf("list page 2: %v", err)
 	}
@@ -153,7 +153,7 @@ func TestListQuotesNewestFirst(t *testing.T) {
 		t.Errorf("page 2 wrong: %+v", got)
 	}
 
-	n, err := st.CountQuotes()
+	n, err := st.CountQuotes(Filter{})
 	if err != nil || n != 3 {
 		t.Errorf("count = %d, err = %v; want 3", n, err)
 	}
@@ -207,7 +207,7 @@ func TestDeleteQuoteKeepsRevision(t *testing.T) {
 	if _, err := st.GetQuote(in.ID); !errors.Is(err, ErrNotFound) {
 		t.Errorf("expected ErrNotFound after delete, got %v", err)
 	}
-	n, err := st.CountQuotes()
+	n, err := st.CountQuotes(Filter{})
 	if err != nil || n != 0 {
 		t.Errorf("count after delete = %d, err = %v; want 0", n, err)
 	}

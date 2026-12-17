@@ -231,16 +231,118 @@ func TestPaginationLinks(t *testing.T) {
 		}
 	}
 	_, body := getBody(t, ts, "/", nil)
-	if !strings.Contains(body, "older") || strings.Contains(body, "newer") {
+	if !strings.Contains(body, "older →") || strings.Contains(body, "← newer") {
 		t.Errorf("page 1 should show only an older link")
 	}
 	_, body = getBody(t, ts, "/?page=1", nil)
-	if !strings.Contains(body, "newer") || strings.Contains(body, "older") {
+	if !strings.Contains(body, "← newer") || strings.Contains(body, "older →") {
 		t.Errorf("last page should show only a newer link")
 	}
 	code, _ := getBody(t, ts, "/?page=99", nil)
 	if code != http.StatusOK {
 		t.Errorf("page 99 = %d, want 200 (empty)", code)
+	}
+}
+
+func TestFilterBarOptions(t *testing.T) {
+	st, ts := newTestServer(t)
+	in := store.Quote{Date: "2025-12-12", Lines: []store.Line{{Speaker: "סבא", Text: "line"}}}
+	if err := st.CreateQuote(&in, "adam"); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	code, body := getBody(t, ts, "/", nil)
+	if code != http.StatusOK {
+		t.Fatalf("GET / = %d", code)
+	}
+	for _, want := range []string{
+		`<select name="speaker"`,
+		`<option value="">all speakers</option>`,
+		`<option value="סבא">סבא</option>`,
+		`<select name="month"`,
+		`<option value="2025-12">december 2025</option>`,
+		`name="q"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("filter bar missing %q:\n%s", want, body)
+		}
+	}
+}
+
+func TestFilterBySpeakerAndMonth(t *testing.T) {
+	st, ts := newTestServer(t)
+	old := store.Quote{Date: "2025-11-01", Lines: []store.Line{{Speaker: "סבא", Text: "november line"}}}
+	if err := st.CreateQuote(&old, "adam"); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	new := store.Quote{Date: "2025-12-12", Lines: []store.Line{
+		{Speaker: "סבא", Text: "december line"},
+		{Speaker: "לואי", Text: "me too"},
+	}}
+	if err := st.CreateQuote(&new, "adam"); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	// speaker filter: only quotes with a line by לואי
+	_, body := getBody(t, ts, "/?speaker="+url.QueryEscape("לואי"), nil)
+	if !strings.Contains(body, "december line") || strings.Contains(body, "november line") {
+		t.Errorf("speaker filter wrong:\n%s", body)
+	}
+
+	// month filter + selected option round-trips
+	_, body = getBody(t, ts, "/?month=2025-11", nil)
+	if !strings.Contains(body, "november line") || strings.Contains(body, "december line") {
+		t.Errorf("month filter wrong:\n%s", body)
+	}
+	if !strings.Contains(body, `<option value="2025-11" selected>`) {
+		t.Errorf("month option not marked selected:\n%s", body)
+	}
+
+	// filters + no match → the filtered empty state, with a way out
+	_, body = getBody(t, ts, "/?q=nothingmatches", nil)
+	if !strings.Contains(body, "no quotes match") || !strings.Contains(body, "clear filters") {
+		t.Errorf("filtered empty state missing:\n%s", body)
+	}
+}
+
+func TestSearchRendersAndKeepsFiltersInPager(t *testing.T) {
+	st, ts := newTestServer(t)
+	// enough quotes for a second page
+	for i := 0; i < pageSize+1; i++ {
+		q := store.Quote{Date: "2025-12-12", Lines: []store.Line{{Speaker: "סבא", Text: "banana line"}}}
+		if err := st.CreateQuote(&q, "adam"); err != nil {
+			t.Fatalf("create %d: %v", i, err)
+		}
+	}
+	other := store.Quote{Date: "2025-12-13", Lines: []store.Line{{Speaker: "לואי", Text: "unrelated"}}}
+	if err := st.CreateQuote(&other, "adam"); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	// search hits the fts index and keeps the query in the pager link
+	_, body := getBody(t, ts, "/?q=banana", nil)
+	if !strings.Contains(body, "banana line") || strings.Contains(body, "unrelated") {
+		t.Errorf("search results wrong:\n%s", body)
+	}
+	if !strings.Contains(body, `href="/?page=1&amp;q=banana"`) {
+		t.Errorf("pager link should keep the search query:\n%s", body)
+	}
+}
+
+func TestHTMXFragmentWithFilters(t *testing.T) {
+	st, ts := newTestServer(t)
+	in := store.Quote{Date: "2025-12-12", Lines: []store.Line{{Speaker: "סבא", Text: "hello world"}}}
+	if err := st.CreateQuote(&in, "adam"); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	code, body := getBody(t, ts, "/?q=hello", map[string]string{"HX-Request": "true"})
+	if code != http.StatusOK {
+		t.Fatalf("GET / (htmx) = %d", code)
+	}
+	if strings.Contains(body, "<html") {
+		t.Errorf("htmx response should be a fragment:\n%s", body)
+	}
+	if !strings.Contains(body, "hello world") {
+		t.Errorf("fragment should show the search hit:\n%s", body)
 	}
 }
 

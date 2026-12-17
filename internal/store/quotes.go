@@ -117,6 +117,9 @@ func (s *Store) CreateQuote(q *Quote, user string) error {
 	if err := insertRevision(tx, q.ID, "create", user, "", after); err != nil {
 		return err
 	}
+	if err := syncFTS(tx, q); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -168,6 +171,9 @@ func (s *Store) UpdateQuote(q *Quote, user string) error {
 	if err := insertRevision(tx, q.ID, "update", user, beforeJSON, afterJSON); err != nil {
 		return err
 	}
+	if err := syncFTS(tx, q); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -199,6 +205,9 @@ func (s *Store) DeleteQuote(id int64, user string) error {
 		return err
 	}
 	if err := insertRevision(tx, id, "delete", user, beforeJSON, ""); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM quotes_fts WHERE quote_id = ?`, id); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -270,71 +279,28 @@ func insertRevision(tx *sql.Tx, quoteID int64, kind, user, before, after string)
 	return err
 }
 
-// ListQuotes returns a page of quotes, newest first (by quote_date, then id).
-// Lines are fetched in a second query so pagination counts quotes, not rows.
-func (s *Store) ListQuotes(limit, offset int) ([]Quote, error) {
-	rows, err := s.db.Query(
-		`SELECT id, quote_date, COALESCE(context, '')
-		 FROM quotes
-		 ORDER BY quote_date DESC, id DESC
-		 LIMIT ? OFFSET ?`, limit, offset)
-	if err != nil {
-		return nil, err
+// ftsBody is the text indexed for a quote: context, then every speaker name
+// and line text, all concatenated — one searchable blob per quote.
+func ftsBody(q *Quote) string {
+	var sb strings.Builder
+	sb.WriteString(q.Context)
+	for _, l := range q.Lines {
+		sb.WriteString(" ")
+		sb.WriteString(l.Speaker)
+		sb.WriteString(" ")
+		sb.WriteString(l.Text)
 	}
-	defer rows.Close()
-	var quotes []Quote
-	for rows.Next() {
-		var q Quote
-		if err := rows.Scan(&q.ID, &q.Date, &q.Context); err != nil {
-			return nil, err
-		}
-		quotes = append(quotes, q)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	if len(quotes) == 0 {
-		return quotes, nil
-	}
-
-	ids := make([]string, len(quotes))
-	args := make([]any, len(quotes))
-	for i, q := range quotes {
-		ids[i] = "?"
-		args[i] = q.ID
-	}
-	lineRows, err := s.db.Query(
-		`SELECT l.quote_id, l.position, sp.name, l.text
-		 FROM lines l JOIN speakers sp ON sp.id = l.speaker_id
-		 WHERE l.quote_id IN (`+strings.Join(ids, ",")+`)
-		 ORDER BY l.quote_id, l.position`, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer lineRows.Close()
-	byID := make(map[int64]*Quote, len(quotes))
-	for i := range quotes {
-		byID[quotes[i].ID] = &quotes[i]
-	}
-	for lineRows.Next() {
-		var quoteID int64
-		var l Line
-		if err := lineRows.Scan(&quoteID, &l.Position, &l.Speaker, &l.Text); err != nil {
-			return nil, err
-		}
-		q := byID[quoteID]
-		q.Lines = append(q.Lines, l)
-	}
-	return quotes, lineRows.Err()
+	return sb.String()
 }
 
-// CountQuotes returns the total number of quotes (for pagination).
-func (s *Store) CountQuotes() (int, error) {
-	var n int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM quotes`).Scan(&n); err != nil {
-		return 0, err
+// syncFTS (re)writes the quote's row in the search index. Called inside the
+// create/update transactions so the index never drifts from the content.
+func syncFTS(tx *sql.Tx, q *Quote) error {
+	if _, err := tx.Exec(`DELETE FROM quotes_fts WHERE quote_id = ?`, q.ID); err != nil {
+		return err
 	}
-	return n, nil
+	_, err := tx.Exec(`INSERT INTO quotes_fts (quote_id, body) VALUES (?, ?)`, q.ID, ftsBody(q))
+	return err
 }
 
 // queryer is the common subset of *sql.DB and *sql.Tx — both satisfy it, so

@@ -3,6 +3,19 @@
 	<h1>quotes</h1>
 	<a class="btn primary" href="/quotes/new">+ add quote</a>
 </div>
+<form class="filters" method="get" action="/"
+	hx-get="/" hx-trigger="submit" hx-target="#quotes-list" hx-swap="outerHTML" hx-push-url="true">
+	<select name="speaker" aria-label="filter by speaker" dir="auto">
+		<option value="">all speakers</option>
+		{{range .Filters.Speakers}}<option value="{{.Name}}"{{if eq .Name $.Filters.Speaker}} selected{{end}}>{{.Name}}</option>{{end}}
+	</select>
+	<select name="month" aria-label="filter by month">
+		<option value="">all months</option>
+		{{range .Filters.Months}}<option value="{{.Value}}"{{if eq .Value $.Filters.Month}} selected{{end}}>{{.Label}}</option>{{end}}
+	</select>
+	<input class="search" type="search" name="q" placeholder="search…" value="{{.Filters.Query}}" dir="auto" aria-label="search quotes">
+	<button class="btn" type="submit">filter</button>
+</form>
 {{template "listfragment" .}}
 {{end}}
 
@@ -15,15 +28,18 @@
 		{{template "lines" .Lines}}
 	</article>
 	{{else}}
-	<p class="empty">no quotes yet. <a href="/quotes/new">add the first one</a>.</p>
+	{{if .Filters.Active}}<p class="empty">no quotes match.</p>
+	{{else}}<p class="empty">no quotes yet. <a href="/quotes/new">add the first one</a>.</p>{{end}}
 	{{end}}
+
+	{{if .Filters.Active}}<p class="clear-filters"><a class="btn" href="/">clear filters</a></p>{{end}}
 
 	{{if or .HasNewer .HasOlder}}
 	<nav class="pager">
-		{{if .HasNewer}}<a class="btn" href="/?page={{.Prev}}"
-			hx-get="/?page={{.Prev}}" hx-target="#quotes-list" hx-swap="outerHTML" hx-push-url="true">← newer</a>{{end}}
-		{{if .HasOlder}}<a class="btn" href="/?page={{.Next}}"
-			hx-get="/?page={{.Next}}" hx-target="#quotes-list" hx-swap="outerHTML" hx-push-url="true">older →</a>{{end}}
+		{{if .HasNewer}}<a class="btn" href="{{.NewerURL}}"
+			hx-get="{{.NewerURL}}" hx-target="#quotes-list" hx-swap="outerHTML" hx-push-url="true">← newer</a>{{end}}
+		{{if .HasOlder}}<a class="btn" href="{{.OlderURL}}"
+			hx-get="{{.OlderURL}}" hx-target="#quotes-list" hx-swap="outerHTML" hx-push-url="true">older →</a>{{end}}
 	</nav>
 	{{end}}
 </div>

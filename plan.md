@@ -104,7 +104,7 @@ following the existing pattern used by jellyfin/shelfmark/books (trusted https a
 
 1. [x] scaffold: go module, store + schema + migrations, seed users/speakers
 2. [x] web: list, add, edit, delete (htmx) + basic css
-3. [ ] filters + fts5 search
+3. [x] filters + fts5 search
 4. [ ] revisions + history/diff view
 5. [ ] json api + dedupe + `/healthz` (`/healthz` already exists from step 2)
 6. [ ] dockerfile, test locally
@@ -131,7 +131,7 @@ following the existing pattern used by jellyfin/shelfmark/books (trusted https a
 
 ## status / working notes
 
-updated 2026-12-17 — steps 1–2 done, both committed.
+updated 2026-12-17 — steps 1–3 done, all committed.
 
 ### toolchain & commands (this host)
 
@@ -145,6 +145,15 @@ updated 2026-12-17 — steps 1–2 done, both committed.
 - `internal/store/`: sqlite via `modernc.org/sqlite` (pure go, cgo disabled), embedded sql migrations tracked in `PRAGMA user_version`, seed speakers סבא/לואי/תום.
 - full crud + revisions implemented and unit-tested (`store_test.go`), incl. delete-keeps-revision.
 - **fixed after plan update**: `store.Open` originally set `journal_mode(WAL)`; per the not-wal decision above it now leaves the default rollback journal so dropbox only ever syncs one consistent `.sqlite` file.
+
+### step 3 — filters + fts5 search (done)
+
+- migration `002_fts.sql`: `quotes_fts` fts5 virtual table, **trigram** tokenizer, one row per quote (`quote_id UNINDEXED`, `body` = context + speaker names + line texts). includes a backfill `INSERT … SELECT group_concat(…)` for pre-existing rows — verified by rewinding a copy of a real db to v1 and reopening (22/22 rows indexed, old content searchable).
+- index maintained in-transaction by the store: `syncFTS` rewrites the row on create/update, delete removes it — tested so old text stops matching immediately.
+- search (`internal/store/search.go`): query ≥ 3 chars → `MATCH` with the full quoted phrase **or**'d with every trigram of the query. the phrase term is rare so exact substring matches rank first (bm25); the trigram ORs make it tolerant to small typos (hebrew and english both). < 3 chars → `LIKE '%…%' ESCAPE '\'` on the fts body (wildcards literal).
+- `store.Filter{Speaker, From, To, Query}` + `ListQuotes(f, limit, offset)` / `CountQuotes(f)`: all filters combine in one query; search results order by bm25 rank (best match first), otherwise newest first. `ListMonths()` returns distinct `yyyy-mm` for the dropdown.
+- ui: filter bar above the list (`list.html`) — speaker dropdown, month dropdown (label `december 2025`), search box; `hx-get` + `hx-trigger="submit"` swaps `#quotes-list` (works without htmx too — plain form get). pager links are built server-side with the current filters (`/?page=1&speaker=…&q=…`). empty state distinguishes "no quotes yet" from "no quotes match" + a clear-filters button.
+- gotcha worth remembering: the word "older" is a substring of "placeholder" — the pagination test now matches on the link text (`older →` / `← newer`) instead of bare words.
 
 ### step 2 — web (done)
 
@@ -162,6 +171,6 @@ updated 2026-12-17 — steps 1–2 done, both committed.
 
 ### notes for later steps
 
-- step 3 (filters): the filter bar goes into `list.html` above `listfragment`; same fragment-swap pattern as pagination, combining speaker/month/search params.
 - step 4 (history): `revisions` rows already store before/after json; ui needs a field-level diff render on the quote page.
+- step 5 (json api): `store.Filter` + `ListQuotes`/`CountQuotes` already do everything `/api/quotes?speaker=&from=&to=&q=` needs.
 - step 6 (dockerfile): build with `CGO_ENABLED=0` (sqlite driver is pure go); binary listens on `$PORT`.

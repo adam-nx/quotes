@@ -175,6 +175,30 @@ h1 {
 	margin: 1rem 0;
 }
 
+/* filter bar */
+
+.filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	align-items: center;
+	margin: 0 0 1rem;
+}
+
+.filters select {
+	flex: 0 1 auto;
+}
+
+.filters .search {
+	flex: 1 1 140px;
+	max-width: none;
+	min-width: 0;
+}
+
+.clear-filters {
+	margin: 0.75rem 0 0;
+}
+
 /* forms */
 
 .field {

@@ -4,8 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"quotes/internal/store"
 )
@@ -16,14 +18,31 @@ type baseView struct {
 	Users []string
 }
 
+// monthOption is one entry in the month filter dropdown.
+type monthOption struct {
+	Value string // yyyy-mm
+	Label string // "december 2025"
+}
+
+// filtersView backs the filter bar: current values plus dropdown options.
+type filtersView struct {
+	Speaker  string
+	Month    string // yyyy-mm
+	Query    string
+	Active   bool // any filter set? (controls "clear" + empty-state copy)
+	Speakers []store.Speaker
+	Months   []monthOption
+}
+
 type listView struct {
 	baseView
 	Quotes   []store.Quote
 	Page     int
-	Prev     int // page - 1, used when HasNewer
-	Next     int // page + 1, used when HasOlder
+	NewerURL string // pager links, filters included
+	OlderURL string
 	HasNewer bool
 	HasOlder bool
+	Filters  filtersView
 }
 
 type quoteView struct {
@@ -50,37 +69,110 @@ type formView struct {
 	Err     string
 }
 
-// handleList shows the quotes, newest first, paginated. htmx requests get
-// just the list fragment; browsers get the full page.
+// handleList shows the quotes, newest first (best match first when
+// searching), paginated. The filter bar (speaker, month, search) feeds the
+// same query string the pager keeps alive. htmx requests get just the list
+// fragment; browsers get the full page.
 func (s *Server) handleList(w http.ResponseWriter, r *http.Request) {
 	page, err := strconv.Atoi(r.URL.Query().Get("page"))
 	if err != nil || page < 0 {
 		page = 0
 	}
-	count, err := s.store.CountQuotes()
+
+	fv := filtersView{
+		Speaker: strings.TrimSpace(r.URL.Query().Get("speaker")),
+		Month:   strings.TrimSpace(r.URL.Query().Get("month")),
+		Query:   strings.TrimSpace(r.URL.Query().Get("q")),
+	}
+	var f store.Filter
+	if fv.Speaker != "" {
+		f.Speaker = fv.Speaker
+	}
+	if fv.Month != "" {
+		if t, err := time.Parse("2006-01", fv.Month); err == nil {
+			f.From = t.Format("2006-01-02")
+			f.To = t.AddDate(0, 1, -1).Format("2006-01-02")
+		} else {
+			fv.Month = "" // not a real month; drop it
+		}
+	}
+	f.Query = fv.Query
+	fv.Active = f.Speaker != "" || fv.Month != "" || f.Query != ""
+
+	count, err := s.store.CountQuotes(f)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	quotes, err := s.store.ListQuotes(pageSize, page*pageSize)
+	quotes, err := s.store.ListQuotes(f, pageSize, page*pageSize)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	if err := s.fillFilterOptions(&fv); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// pager links keep the current filters
+	params := url.Values{}
+	if fv.Speaker != "" {
+		params.Set("speaker", fv.Speaker)
+	}
+	if fv.Month != "" {
+		params.Set("month", fv.Month)
+	}
+	if fv.Query != "" {
+		params.Set("q", fv.Query)
+	}
+
 	data := listView{
 		baseView: newBase(r),
 		Quotes:   quotes,
 		Page:     page,
-		Prev:     page - 1,
-		Next:     page + 1,
+		NewerURL: pageURL(page-1, params),
+		OlderURL: pageURL(page+1, params),
 		HasNewer: page > 0,
 		HasOlder: page*pageSize+len(quotes) < count,
+		Filters:  fv,
 	}
 	if isHTMX(r) {
 		s.render(w, http.StatusOK, "list", "listfragment", data)
 		return
 	}
 	s.render(w, http.StatusOK, "list", "layout.html", data)
+}
+
+// fillFilterOptions loads the dropdown options for the filter bar.
+func (s *Server) fillFilterOptions(fv *filtersView) error {
+	speakers, err := s.store.ListSpeakers()
+	if err != nil {
+		return err
+	}
+	fv.Speakers = speakers
+	months, err := s.store.ListMonths()
+	if err != nil {
+		return err
+	}
+	fv.Months = make([]monthOption, len(months))
+	for i, m := range months {
+		label := m
+		if t, err := time.Parse("2006-01", m); err == nil {
+			label = fmt.Sprintf("%s %d", strings.ToLower(t.Month().String()), t.Year())
+		}
+		fv.Months[i] = monthOption{Value: m, Label: label}
+	}
+	return nil
+}
+
+// pageURL builds a pager link that keeps the current filters.
+func pageURL(page int, filters url.Values) string {
+	v := make(url.Values, len(filters)+1)
+	for k, vals := range filters {
+		v[k] = append([]string(nil), vals...)
+	}
+	v.Set("page", strconv.Itoa(page))
+	return "/?" + v.Encode()
 }
 
 // handleNew shows the blank add-quote form (date defaults to today).
