@@ -1,4 +1,5 @@
 {{define "content"}}
+<p class="landing-nav muted"><a href="/tom">tom</a> · <a href="/louis">louis</a> · <a href="/milestones">milestones</a> · <a href="/quotes">all quotes</a> · <a href="/random">random</a></p>
 <h1>quote of the day</h1>
 {{with .Quote}}
 <article class="quote single{{heClass .}}"{{heDir .}} data-id="{{.ID}}">
@@ -10,5 +11,4 @@
 {{else}}
 <p class="empty">no quotes yet. <a href="/quotes/new">add the first one</a>.</p>
 {{end}}
-<p class="landing-nav muted"><a href="/tom">tom</a> · <a href="/louis">louis</a> · <a href="/milestones">milestones</a> · <a href="/quotes">all quotes</a> · <a href="/random">random</a></p>
 {{end}}
