@@ -12,7 +12,6 @@
 	{{with .Quote}}
 	<div class="random-controls">
 		<button class="btn primary" type="button" hx-get="/random" hx-target="#random-quote" hx-swap="outerHTML">another →</button>
-		<p class="muted"><a href="/random">another →</a></p>
 	</div>
 	<article class="quote single{{heClass .}}"{{heDir .}} data-id="{{.ID}}">
 		{{template "copybtn" .}}
