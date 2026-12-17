@@ -312,8 +312,17 @@ different height every roll — they move up and down under the finger.
       "another →" + "open this quote →" present, 3 distinct quote ids
       across rolls; style.css serves `.random-controls`; server killed by
       exact pid, temp db + log removed, port re-checked free.)
-  4. [ ] commit/push/redeploy in coolify, update the agents.md random-page
+  4. [x] commit/push/redeploy in coolify, update the agents.md random-page
      section ("both sit inside the wrapper" → controls above the card).
+     (done 2026-12-17: commit 0f52716 pushed to master — template + test +
+     css + agents.md section updated ("both sit in a `.random-controls` div
+     above the card", the `.back` link stays below, still inside the
+     wrapper) + this plan section in one commit. coolify deploy
+     `lyjc7s0a4zkpbcismd4dtzo2` on 0f52716 finished in 64s, healthy. prod
+     verified: `/healthz` 200, http→https 302, `GET /api/quotes` valid json
+     (total 209), `/random` renders `class="random-controls"` + the
+     "another →" button before `class="quote` with "open this quote →"
+     after it, served style.css carries the `.random-controls` rule.)
 
 ## decision record (2026-12-17): "who's adding?" persistence — cookie, done
 
