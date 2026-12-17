@@ -108,7 +108,7 @@ following the existing pattern used by jellyfin/shelfmark/books (trusted https a
 4. [x] revisions + history/diff view
 5. [x] json api + dedupe + `/healthz` (`/healthz` already exists from step 2)
 6. [x] dockerfile, test locally
-7. [ ] coolify deploy + dns/cert verification
+7. [x] coolify deploy + dns/cert verification
 8. [ ] import existing quotes through the api (llm-assisted)
 
 ## testing / acceptance
@@ -126,13 +126,13 @@ following the existing pattern used by jellyfin/shelfmark/books (trusted https a
 ## open items
 
 1. ~~git remote for coolify~~ — **done**: `origin` = `git@github.com:adam-nx/quotes.git` (ssh), pushed 2026-12-17.
-2. **cloudflare dns records** — need to be added by adam (the traefik dns-01 token can't create records). update: `*.home.adam-nx.uk` is a **wildcard A → 192.168.1.159** (verified via a random-name dig), so only **one** record is needed: `quotes.adam-nx.uk` CNAME → `quotes.home.adam-nx.uk`, dns-only.
-3. fritz!box rebind exception for the new hostname — only if resolution fails from the lan.
-4. **coolify private-repo access + server uuid** — the coolify api token can't manage deploy keys / github apps / servers. either the github repo goes public (then `create_application action=public` works end-to-end), or adam sets up a deploy key / github app in the coolify ui and passes the uuid; and the localhost server uuid (from the ui url) is needed by `create_application`.
+2. ~~cloudflare dns records~~ — **done**: `quotes.adam-nx.uk` CNAME → `quotes.home.adam-nx.uk`, **dns-only** (first attempt was proxied/orange — had to be switched). `*.home.adam-nx.uk` wildcard covers the rest.
+3. ~~fritz!box rebind exception~~ — **not needed**: the transient NXDOMAIN was stale negative cache (proved by the old cloudflare zone serial in the fritz!box's cached SOA), which expires on its own; jellyfin-style filtering is not in play.
+4. ~~coolify repo access + server uuid~~ — **done**: repo made public, app created in the coolify ui (the api token can't place new resources on the coolify host server — admin-only — and can't create projects).
 
 ## status / working notes
 
-updated 2026-12-17 — steps 1–6 done, all committed and pushed to `github.com/adam-nx/quotes`. **next: step 7 (coolify deploy)** — blocked on open items 2 & 4 (one dns record, coolify repo access + server uuid), both need adam.
+updated 2026-12-17 — steps 1–7 done, all committed and pushed to `github.com/adam-nx/quotes`; deployed at **https://quotes.adam-nx.uk/** (lan/tailnet only). **next: step 8 (import existing quotes through the api, llm-assisted)**.
 
 ### toolchain & commands (this host)
 
@@ -200,6 +200,14 @@ updated 2026-12-17 — steps 1–6 done, all committed and pushed to `github.com
 - static assets live under `/static/…` (`/static/htmx.min.js`, `/static/style.css`, `/static/app.js`) — easy to curl the bare filenames by mistake and get a 404.
 - gotcha: pasting a multiline `curl -d '…json…'` into a terminal puts raw newlines inside json strings → `{"error":"invalid quote: invalid character '\n' in string literal"}`. paste artifact, not an app bug — keep json bodies on one line when testing by hand.
 - cleanup done: smoke container removed, host port 8099 free, test db dir deleted.
+
+### step 7 — coolify deploy + dns/cert verification (done)
+
+- app: **quotes**, uuid `2gkvigdxu4hffdbx8acuhxsh`, project Arr (production), server `localhost` (`wtsx1zcfwfdlaczojjtfsppt`), public repo `adam-nx/quotes`, branch master, build pack dockerfile, port 8080, domain `https://quotes.adam-nx.uk`.
+- the coolify mcp token **can update existing resources on the localhost server but not create new ones** ("only an admin can place resources…") and can't create projects; `manage_project` is unauthorized. adam created the app shell in the ui, but the wizard's defaults came out wrong (`git_branch=main`, `build_pack=railpack`, `ports_exposes=3000`) — all fixed via `manage_application action=update` (`git_branch=master`, `build_pack=dockerfile`, `ports_exposes=8080`, `domains=https://quotes.adam-nx.uk`, `name=quotes`). the ui "could not read the repository" error during creation was cosmetic — anonymous clone access was fine all along.
+- persistent storage via `manage_storage action=create` with **`type: "file"`** (not persistent volume) + `fs_path: /home/adam/Dropbox/quotes`, `mount_path: /data`, `is_directory: true`; note `type: "file"` rejects a `name` field.
+- first deploy (ef3cc35): built in **47 s**, healthy. verification: `/healthz` 200, `GET /api/quotes` valid json, http→https 302, letsencrypt cert **CN=quotes.adam-nx.uk** (dns-01, issued even while local dns was still stale — it doesn't need the a record to answer), and `~/Dropbox/quotes/quotes.db` created in the bind, owned `1000:1000`.
+- dns path gotchas for next time: (1) only one record was needed thanks to the `*.home.adam-nx.uk` wildcard; (2) the first record adam added was **cloudflare-proxied (orange)** — resolves to 104.x/172.x edge IPs, unroutable to a lan origin and wrong for the private-access boundary; must be **dns-only (grey)**; (3) the fritz!box served stale **negative cache** for ~30 min (cloudflare SOA minimum = 1800) — proved by comparing zone serials in the cached SOA — so local resolution lagged public dns. none of these were app problems.
 
 ### notes for later steps
 
