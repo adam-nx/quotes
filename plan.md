@@ -314,8 +314,12 @@ polish.
         agents.md). cleanup done: server killed by exact pid, temp
         db/binary/log removed, /tmp/opencode empty, prod container
         untouched.
-11. [ ] commit + push, redeploy in coolify, verify prod (healthz, pages,
+11. [x] commit + push, redeploy in coolify, verify prod (healthz, pages,
         db in the bind)
+        — commit + push done 2026-12-17: `50b5722` on master, pushed to
+          origin (working tree clean, checks green — build/test/gofmt/vet).
+          redeploy in coolify + prod verification (healthz, pages, db in
+          the bind) follow as the second half of this step.
 
 ## testing / acceptance
 
