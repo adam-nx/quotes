@@ -16,6 +16,8 @@ polish.
 | milestones page | one `/milestones` page with a section per kid (anchor per kid, linked from their pages) |
 | alignment | decided server-side per quote: hebrew-dominant content → right-aligned card; `dir="auto"` per element stays for bidi |
 | daily pick | deterministic per calendar day (hash of the date over the quote count) — stable across reloads, changes at midnight |
+| tap action | tapping a quote card opens the **edit quote flow**; copying moves to a small icon-only button |
+| qa | llm-assisted diff of the live api contents vs the original source files, fixes via the api |
 
 ## items
 
@@ -101,10 +103,18 @@ polish.
 - acceptance: pager click → viewport at top of the new list, no bottom jump;
   filter submits behave too; checked on mobile + desktop.
 
-### 5. tap a quote → copy to clipboard
+### 5. tap a quote → edit flow · copy button
 
-- the whole quote card (list + kid pages + landing) is tappable: copies a
-  shareable plain-text rendering, same format as the quote page —
+- **tapping a quote card (list + kid pages + landing) opens the edit quote
+  flow** — navigate to `/quotes/{id}/edit` (changed from the earlier
+  copy-on-tap idea): the natural move while reading is "spot a mistake →
+  fix it", exactly natalie's workflow.
+- `static/app.js`: delegated click on `.quote`, quote id taken from the card;
+  ignore clicks on `a` / `button` and any active text selection. the date
+  link still goes to the quote view.
+- **copy moves to a small icon-only button** on each card + the quote page:
+  an inline svg copy glyph, no text, `aria-label="copy quote"`.
+  it copies a shareable plain-text rendering, same format as the quote page —
 
   ```
   sunday 12th december 2025
@@ -113,15 +123,11 @@ polish.
   לואי: לא
   ```
 
-- `static/app.js`: delegated click on `.quote`; ignore clicks on `a` /
-  `button` and any active text selection; build the text from the rendered
-  card (date line, context, `speaker: text` lines) — no extra attributes or
-  endpoints needed.
 - clipboard via `navigator.clipboard.writeText` with an
   `execCommand('copy')` fallback for the plain-http lan origin; little
   "copied ✓" toast (`aria-live`), auto-hides.
-- acceptance: tap copies the full quote incl. hebrew; toast shows; date link
-  and edit/delete still work.
+- acceptance: tap opens edit; the icon button copies the full quote incl.
+  hebrew; toast shows; links and edit/delete still work.
 
 ### 6. hebrew right-alignment
 
@@ -139,19 +145,40 @@ polish.
 - acceptance: hebrew quotes right-aligned, english left, mixed lines correct;
   diff/history view unchanged.
 
+### 7. QA report — db vs the original source files
+
+- **natalie complained** (2026-12-17) that the db doesn't line up with the
+  original quote files in `~/Dropbox/quotes/` — audit every entry.
+- method: llm-assisted diff like the import — parse the conversational
+  entries from both sources (`File 17-12-2026, 15 51 11.txt`,
+  `Tom.zip` → `Tom/Tom.md`) with the same normalization rules (speaker
+  merges, dd/mm/yyyy → ISO, folded addressees), pull the db via
+  `GET /api/quotes` against the **live** app (no direct writes to the
+  dropbox-backed db file), match by date + content.
+- report: per source entry → matched / **missing from db** /
+  **diverged** (dropped lines, wrong speaker, wrong date, text drift) /
+  **extra in db**. written up as a plain markdown report for adam + natalie
+  to review.
+- fixes: stragglers corrected via the api (`PUT`/`DELETE`/re-`POST` with
+  `?dedupe=true`), then the report regenerates clean.
+- acceptance: report covers both files end to end; natalie's examples
+  explained or fixed; re-run shows zero missing/diverged.
+
 ## build order
 
 1. [ ] store: migration 004 + milestones queries + unit tests
 2. [ ] milestones import from the source files (dev db first, then prod)
-3. [ ] web: `/milestones` page + navbar links
-4. [ ] web: `/tom` + `/louis` preset lists (handleList base-path refactor)
-5. [ ] web: landing page at `/` + list at `/quotes` + redirect old query urls
-6. [ ] web: pager viewport fix
-7. [ ] web: tap-to-copy + toast
-8. [ ] web: hebrew right-alignment + css
-9. [ ] tests + curl smoke per step (`PORT=8099`), `gofmt`/`go vet` clean,
-       cleanup of dev servers/tmp dbs
-10. [ ] commit + push, redeploy in coolify, verify prod (healthz, pages,
+3. [ ] QA report: db vs source files — review with natalie, fix stragglers
+       via the api, re-run clean
+4. [ ] web: `/milestones` page + navbar links
+5. [ ] web: `/tom` + `/louis` preset lists (handleList base-path refactor)
+6. [ ] web: landing page at `/` + list at `/quotes` + redirect old query urls
+7. [ ] web: pager viewport fix
+8. [ ] web: tap-to-edit + icon copy button + toast
+9. [ ] web: hebrew right-alignment + css
+10. [ ] tests + curl smoke per step (`PORT=8099`), `gofmt`/`go vet` clean,
+        cleanup of dev servers/tmp dbs
+11. [ ] commit + push, redeploy in coolify, verify prod (healthz, pages,
         db in the bind)
 
 ## testing / acceptance
@@ -164,8 +191,10 @@ polish.
   pager, 404s).
 - curl smoke on 8099: every new route renders, filters + pager urls keep
   their path, `/healthz`, static assets.
-- eyeball mobile + desktop (adam + natalie): rtl alignment, tap-to-copy on
-  ios + android, pager scroll behavior.
+- QA: report covers every source entry in both files; spot-check fixes
+  against the raw sources; re-run regenerates clean.
+- eyeball mobile + desktop (adam + natalie): rtl alignment, tap-to-edit +
+  copy button on ios + android, pager scroll behavior.
 
 ## out of scope for now
 
