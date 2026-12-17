@@ -232,10 +232,12 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   the pick is deterministic: **fnv-1a (64-bit) of the seed mod the total quote
   count → `LIMIT 1 OFFSET n` ordered by id** — stable across reloads within a
   day, changes at midnight, never random per load. empty store → empty landing
-  with an add link. the quote card links to `/quotes/{id}`; below it (2026-12-17,
-  "less is more" — was a `.landing-links` row of `.btn` cards) sits one quiet
-  centered line of muted links (`<p class="landing-nav muted">`, css
-  `.landing-nav`: centered, 0.9rem, muted color, accent on hover):
+  with an add link. the quote card links to `/quotes/{id}`; (2026-12-17,
+  "less is more" — was a `.landing-links` row of `.btn` cards below the card)
+  one quiet centered line of muted links (`<p class="landing-nav muted">`,
+  css `.landing-nav`: centered, 0.9rem, muted color, accent on hover) sits
+  **at the very top of the page, above the h1** (adam moved it up from below
+  the card, 2026-12-17):
   **tom · louis · milestones · all quotes · random** — plain links, no button
   styling, and the `+ add quote` entry is the topbar's now. the line renders
   on the empty landing too, so every page stays reachable from `/`. **`/` with
