@@ -4,7 +4,7 @@
 <section class="kid" id="{{.Kid}}">
 	<h2>{{.Title}}</h2>
 	{{range .Milestones}}
-	<article class="quote{{heClass .}}">
+	<article class="quote{{heClass .}}"{{heDir .}}>
 		<p class="date">{{if .Approx}}around {{dateFmtMonth .Date}}{{else}}{{dateFmt .Date}}{{end}}</p>
 		<p class="text" dir="auto">{{.Text}}</p>
 	</article>

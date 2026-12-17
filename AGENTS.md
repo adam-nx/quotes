@@ -295,25 +295,40 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   all line texts (speaker names excluded) and returns `" he"` when
   **hebrew letters are the majority** (`unicode.Is(unicode.Hebrew, …)` =
   `\p{Hebrew}`; digits/punct/space ignored, so "13:16, 2.726" → not
-  hebrew). the class lands on the card in `list.html`, `landing.html`,
-  `quote.html` + `milestones.html`: `<article class="quote{{heClass .}}">`
-  (quote page: `class="quote single{{heClass .Quote}}"`; accepts
-  store.Quote, *store.Quote and store.Milestone). css: one rule,
+  hebrew). the class lands on the card in all five templates — `list.html`,
+  `landing.html`, `quote.html`, `random.html` + `milestones.html`:
+  `<article class="quote{{heClass .}}"{{heDir .}}>` (quote page:
+  `class="quote single{{heClass .Quote}}"{{heDir .Quote}}`; both funcs
+  accept store.Quote, *store.Quote and store.Milestone). css: one rule,
   `.quote.he { text-align: right }` in style.css — block-level, inherits
   to date/context/lines, whatsapp-style. alignment and bidi are separate:
   `dir="auto"` per element stays, so a hebrew card with an english line
   renders that line's bidi correctly while the block is right-aligned.
-  **dates stay left** (phase 3): `.quote.he .date { text-align: left }`
-  overrides the block alignment — the date heading is lowercase english
-  metadata, so it sits in the same place on every card and only the content
-  (context + lines) reads right-aligned. `.quote .date` also carries
-  `padding-right: 2rem` clearance so the heading can never run under the
-  absolutely-positioned corner copy button (harmless on milestone cards,
-  which have no copy button).
+  **`heDir` adds the base direction** (plan-bidi): `text-align: right`
+  alone cannot reorder inline runs, so he cards kept ltr run order and the
+  speaker landed *left* of its text — the mirror image of the whatsapp
+  convention. `heDir` runs the same majority heuristic and returns
+  ` dir="rtl" lang="he"` for he cards, `""` otherwise (`lang="he"` rides
+  along for screen-reader pronunciation + font choice); it is registered
+  in web.go via `template.HTMLAttr` because html/template rejects a plain
+  string in attribute position (ZgotmplZ). card-level majority beats the
+  spec's per-line first-strong here: **every speaker name is hebrew**
+  (תום, לואי, אבא, …), so per-line `dir="auto"` would flip every line,
+  english text lines included. per-element `dir="auto"` isolation is
+  untouched, and an english line inside a he card still renders its bidi
+  correctly. **dates stay left** (phase 3): the physical
+  `.quote.he .date { text-align: left }` rule overrides the block
+  alignment (and survives the rtl base direction) — the date heading is
+  lowercase english metadata, so it sits in the same place on every card
+  and only the content (context + lines) reads right-aligned. `.quote
+  .date` also carries `padding-right: 2rem` clearance so the heading can
+  never run under the absolutely-positioned corner copy button (harmless
+  on milestone cards, which have no copy button).
   the history/diff view (`<details class="history">`) is untouched.
   all 60 milestone source texts are english, so `/milestones` currently
-  shows 0 `he` cards — the class shows up only if hebrew milestones are
-  ever added db-first.
+  shows 0 `he` cards — the class + attrs show up only if hebrew milestones
+  are ever added db-first (the milestones `heDir` spot covers them for
+  free).
 - static assets live under `/static/…` (`/static/htmx.min.js`,
   `/static/style.css`, `/static/app.js`) — easy to curl the bare filenames by
   mistake and get a 404.

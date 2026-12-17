@@ -25,7 +25,7 @@
 {{define "listfragment"}}
 <div id="quotes-list">
 	{{range .Quotes}}
-	<article class="quote{{heClass .}}" data-id="{{.ID}}">
+	<article class="quote{{heClass .}}"{{heDir .}} data-id="{{.ID}}">
 		{{template "copybtn" .}}
 		<p class="date"><a href="/quotes/{{.ID}}">{{dateFmt .Date}}</a></p>
 		{{with .Context}}<p class="context" dir="auto">{{.}}</p>{{end}}

@@ -945,9 +945,9 @@ func TestHebrewAlignmentClasses(t *testing.T) {
 
 	_, body := getBody(t, ts, "/quotes", nil)
 	for _, want := range []string{
-		`<article class="quote he" data-id="1">`,
+		`<article class="quote he" dir="rtl" lang="he" data-id="1">`,
 		`<article class="quote" data-id="2">`,
-		`<article class="quote he" data-id="3">`,
+		`<article class="quote he" dir="rtl" lang="he" data-id="3">`,
 		`<article class="quote" data-id="4">`,
 	} {
 		if !strings.Contains(body, want) {
@@ -961,7 +961,7 @@ func TestHebrewAlignmentClasses(t *testing.T) {
 
 	// the quote page card aligns the same way; the history/diff block does not
 	_, body = getBody(t, ts, "/quotes/1", nil)
-	if !strings.Contains(body, `<article class="quote single he">`) {
+	if !strings.Contains(body, `<article class="quote single he" dir="rtl" lang="he">`) {
 		t.Errorf("quote page card missing the he class:\n%s", body)
 	}
 	if !strings.Contains(body, `<details class="history">`) {
@@ -984,7 +984,7 @@ func TestMilestonesHebrewAlignment(t *testing.T) {
 	seed("louis", "2022-06-24", false, "נולד ב-13:16, 2.726kg")
 
 	_, body := getBody(t, ts, "/milestones", nil)
-	if got := strings.Count(body, `<article class="quote he">`); got != 1 {
+	if got := strings.Count(body, `<article class="quote he" dir="rtl" lang="he">`); got != 1 {
 		t.Errorf("hebrew milestone should render exactly one he card, got %d:\n%s", got, body)
 	}
 	if got := strings.Count(body, `<article class="quote">`); got != 1 {
@@ -1002,7 +1002,7 @@ func TestLandingHebrewPickAlignment(t *testing.T) {
 	)
 	pinClock(t, time.Date(2026, 12, 17, 9, 0, 0, 0, time.Local))
 	_, body := getBody(t, ts, "/", nil)
-	if !strings.Contains(body, `<article class="quote single he" data-id="1">`) {
+	if !strings.Contains(body, `<article class="quote single he" dir="rtl" lang="he" data-id="1">`) {
 		t.Errorf("hebrew landing pick should carry the he class:\n%s", body)
 	}
 }

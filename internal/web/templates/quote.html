@@ -1,5 +1,5 @@
 {{define "content"}}
-<article class="quote single{{heClass .Quote}}">
+<article class="quote single{{heClass .Quote}}"{{heDir .Quote}}>
 	{{template "copybtn" .Quote}}
 	<p class="date">{{dateFmt .Quote.Date}}</p>
 	{{with .Quote.Context}}<p class="context" dir="auto">{{.}}</p>{{end}}

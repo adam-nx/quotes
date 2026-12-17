@@ -56,3 +56,69 @@ func TestHeClass(t *testing.T) {
 		t.Errorf("heClass(nil quote) = %q, want \"\"", got)
 	}
 }
+
+func TestHeDir(t *testing.T) {
+	hebrew := store.Quote{
+		Date:    "2025-12-12",
+		Context: "(משחקים רמיקוב)",
+		Lines:   []store.Line{{Speaker: "לואי", Text: "לא"}},
+	}
+	if got := heDir(hebrew); got != ` dir="rtl" lang="he"` {
+		t.Errorf("heDir(hebrew quote) = %q, want %q", got, ` dir="rtl" lang="he"`)
+	}
+	if got := heDir(&hebrew); got != ` dir="rtl" lang="he"` {
+		t.Errorf("heDir(*hebrew quote) = %q, want %q", got, ` dir="rtl" lang="he"`)
+	}
+	english := store.Quote{
+		Date:  "2025-12-13",
+		Lines: []store.Line{{Speaker: "adam", Text: "hello world"}},
+	}
+	if got := heDir(english); got != "" {
+		t.Errorf("heDir(english quote) = %q, want \"\"", got)
+	}
+	if got := heDir(store.Milestone{Kid: "louis", Date: "2022-06-24", Text: "נולד ב-13:16"}); got != ` dir="rtl" lang="he"` {
+		t.Errorf("heDir(hebrew milestone) = %q, want %q", got, ` dir="rtl" lang="he"`)
+	}
+	if got := heDir(store.Milestone{Kid: "tom", Date: "2021-02-02", Text: "first word"}); got != "" {
+		t.Errorf("heDir(english milestone) = %q, want \"\"", got)
+	}
+	if got := heDir((*store.Quote)(nil)); got != "" {
+		t.Errorf("heDir(nil quote) = %q, want \"\"", got)
+	}
+	if got := heDir("not a quote"); got != "" {
+		t.Errorf("heDir(unknown type) = %q, want \"\"", got)
+	}
+	mixed := store.Quote{
+		Date: "2025-12-14",
+		Lines: []store.Line{
+			{Speaker: "תום", Text: "אני רוצה מים"},
+			{Speaker: "tom", Text: "me too"},
+		},
+	}
+	if got := heDir(mixed); got != ` dir="rtl" lang="he"` {
+		t.Errorf("heDir(mixed majority hebrew) = %q, want %q", got, ` dir="rtl" lang="he"`)
+	}
+	mixedEN := store.Quote{
+		Date: "2025-12-15",
+		Lines: []store.Line{
+			{Speaker: "תום", Text: "say שלום please"},
+		},
+	}
+	if got := heDir(mixedEN); got != "" {
+		t.Errorf("heDir(mixed majority english) = %q, want \"\"", got)
+	}
+	digits := store.Quote{
+		Date:  "2025-12-16",
+		Lines: []store.Line{{Speaker: "לואי", Text: "13:16, 2.726"}},
+	}
+	if got := heDir(digits); got != "" {
+		t.Errorf("heDir(digit-only line) = %q, want \"\"", got)
+	}
+	nikud := store.Quote{
+		Date:  "2025-12-17",
+		Lines: []store.Line{{Speaker: "לואי", Text: "רמיקוּבּ"}},
+	}
+	if got := heDir(nikud); got != ` dir="rtl" lang="he"` {
+		t.Errorf("heDir(nikud quote) = %q, want %q", got, ` dir="rtl" lang="he"`)
+	}
+}

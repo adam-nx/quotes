@@ -36,6 +36,10 @@ func New(st *store.Store) (*Server, error) {
 		"dateFmtMonth": formatDateMonth,
 		"plainFmt":     formatPlain,
 		"heClass":      heClass,
+		// heDir emits whole attributes (dir/lang) in tag position, where
+		// html/template only lets template.HTMLAttr-typed values through
+		// verbatim — a plain string would render as ZgotmplZ.
+		"heDir": func(v any) template.HTMLAttr { return template.HTMLAttr(heDir(v)) },
 	}
 	sets := map[string][]string{
 		"list":       {"templates/layout.html", "templates/shared.html", "templates/list.html"},

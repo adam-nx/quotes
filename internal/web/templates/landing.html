@@ -1,7 +1,7 @@
 {{define "content"}}
 <h1>quote of the day</h1>
 {{with .Quote}}
-<article class="quote single{{heClass .}}" data-id="{{.ID}}">
+<article class="quote single{{heClass .}}"{{heDir .}} data-id="{{.ID}}">
 	{{template "copybtn" .}}
 	<p class="date"><a href="/quotes/{{.ID}}">{{dateFmt .Date}}</a></p>
 	{{with .Context}}<p class="context" dir="auto">{{.}}</p>{{end}}

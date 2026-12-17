@@ -54,6 +54,36 @@ func heClass(v any) string {
 	return ""
 }
 
+// heDir is the template func behind the card direction attribute:
+// ` dir="rtl" lang="he"` when the same majority heuristic behind heClass
+// says the card is hebrew-dominant, "" otherwise —
+// `<article class="quote{{heClass .}}"{{heDir .}}>`. Flipping the base
+// direction puts the speaker name at the right edge of its line on hebrew
+// cards (the per-element dir="auto" bidi isolation stays); lang="he" rides
+// along for screen-reader pronunciation and font selection. Accepts the
+// same value types as heClass: store.Quote, *store.Quote and
+// store.Milestone.
+func heDir(v any) string {
+	var texts []string
+	switch t := v.(type) {
+	case store.Quote:
+		texts = quoteTexts(t)
+	case *store.Quote:
+		if t == nil {
+			return ""
+		}
+		texts = quoteTexts(*t)
+	case store.Milestone:
+		texts = []string{t.Text}
+	default:
+		return ""
+	}
+	if isHebrew(texts...) {
+		return ` dir="rtl" lang="he"`
+	}
+	return ""
+}
+
 // quoteTexts collects a quote's alignment-relevant texts: the optional
 // context plus each line's text, in order.
 func quoteTexts(q store.Quote) []string {
