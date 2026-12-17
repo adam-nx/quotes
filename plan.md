@@ -131,7 +131,7 @@ following the existing pattern used by jellyfin/shelfmark/books (trusted https a
 
 ## status / working notes
 
-updated 2026-12-17 — steps 1–5 done, all committed.
+updated 2026-12-17 — steps 1–6 done, all committed. **next: step 7 (coolify deploy)** — blocked on open items 1–2 (git remote, cloudflare dns), both need adam.
 
 ### toolchain & commands (this host)
 
@@ -141,6 +141,7 @@ updated 2026-12-17 — steps 1–5 done, all committed.
 - run locally: `QUOTES_DB=/tmp/opencode/quotes-dev.db PORT=8099 go run ./cmd/quotes` (db file defaults to `./quotes.db`).
 - smoke: `curl -s localhost:8099/healthz`, create via form post to `/quotes/new`, watch the redirect to `/quotes/{id}`.
 - **cleanup when work is done**: kill any dev/smoke servers left running from this session (`ps aux | grep quotes`, `ss -tlnp` for the port — `go run` leaves a child binary behind, kill that too) and remove their temp dbs/binaries under `/tmp/opencode` (stale `quotes-*` files from earlier steps were cleared 2026-12-17; keep it that way).
+- **docker is root-only on this host** — adam is not in the `docker` group and sudo needs a password, so agents can't run `docker` directly. local image testing pattern (adam runs, or wraps in a sudo script): `docker build -t quotes:local .` → `docker run -d --name quotes-smoke -p 8099:8080 -v /tmp/opencode/quotes-docker-test:/data quotes:local` → curl `localhost:8099` (host port) → `docker rm -f quotes-smoke` + remove the test dir.
 
 ### step 1 — store (done)
 
@@ -194,8 +195,10 @@ updated 2026-12-17 — steps 1–5 done, all committed.
 
 - `Dockerfile`: multi-stage. build stage `golang:1.26-alpine` (bumped from the 1.24 sketched above — go.mod requires go 1.26), `CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"` → static stripped binary, ~14 mb. runtime stage `alpine:3.21`, non-root user **uid 1000** (matches host adam, so the dropbox bind at `/data` is writable), `QUOTES_DB=/data/quotes.db`, `EXPOSE 8080`, container `HEALTHCHECK` (busybox wget → `/healthz`).
 - `.dockerignore` keeps `.git`, local dbs and logs out of the build context.
-- verified two ways: (1) same-flags static binary built on the host and smoke-tested on port 8099 (healthz, api create/search/filters/delete, ui pages, static assets, dedupe skip); (2) real `docker build` + `docker run` by adam (docker on this host is root-only — adam isn't in the docker group): image healthy, api create 201, hebrew fts search hit, quote page renders, `quotes.db` appears in the host bind owned `1000:1000`, clean logs.
+- verified three ways: (1) same-flags static binary built on the host and smoke-tested on port 8099 (healthz, api create/search/filters/delete, ui pages, static assets, dedupe skip); (2) real `docker build` + `docker run` by adam (docker on this host is root-only — adam isn't in the docker group): image healthy, api create 201, hebrew fts search hit, quote page renders, `quotes.db` appears in the host bind owned `1000:1000`, clean logs; (3) adam's second run via `sudo ./test.sh` confirmed the db **persists across container removals** when the bind dir is reused (quote ids 1–3 accumulated) and the container healthcheck reports `healthy`.
+- static assets live under `/static/…` (`/static/htmx.min.js`, `/static/style.css`, `/static/app.js`) — easy to curl the bare filenames by mistake and get a 404.
 - gotcha: pasting a multiline `curl -d '…json…'` into a terminal puts raw newlines inside json strings → `{"error":"invalid quote: invalid character '\n' in string literal"}`. paste artifact, not an app bug — keep json bodies on one line when testing by hand.
+- cleanup done: smoke container removed, host port 8099 free, test db dir deleted.
 
 ### notes for later steps
 
