@@ -1,6 +1,9 @@
 package store
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestListMilestonesEmpty(t *testing.T) {
 	st := openTestStore(t)
@@ -104,5 +107,82 @@ func TestCreateMilestoneValidation(t *testing.T) {
 	}
 	if len(got) != 0 {
 		t.Errorf("failed creates must not write rows, got %d", len(got))
+	}
+}
+
+func TestGetMilestone(t *testing.T) {
+	st := openTestStore(t)
+	in, err := st.CreateMilestone("louis", "2022-06-24", true, "first word")
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	got, err := st.GetMilestone(in.ID)
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	if got != in {
+		t.Errorf("get = %+v, want %+v", got, in)
+	}
+	// unknown ids are ErrNotFound, like quote lookups
+	if _, err := st.GetMilestone(in.ID + 1); !errors.Is(err, ErrNotFound) {
+		t.Errorf("missing milestone: expected ErrNotFound, got %v", err)
+	}
+}
+
+func TestUpdateMilestone(t *testing.T) {
+	st := openTestStore(t)
+	m, err := st.CreateMilestone("tom", "2020-03-28", false, "first steps")
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	// fields change, created_at stays
+	up, err := st.UpdateMilestone(m.ID, "louis", "2022-07-01", true, "  stands alone  ")
+	if err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	if up.Kid != "louis" || up.Date != "2022-07-01" || !up.Approx {
+		t.Errorf("update not persisted: %+v", up)
+	}
+	if up.Text != "stands alone" {
+		t.Errorf("text should be trimmed, got %q", up.Text)
+	}
+	if up.CreatedAt != m.CreatedAt {
+		t.Errorf("created_at must stay: got %q, want %q", up.CreatedAt, m.CreatedAt)
+	}
+
+	// approx round-trips both ways: false→true above, true→false now
+	up, err = st.UpdateMilestone(m.ID, "louis", "2022-07-01", false, "stands alone")
+	if err != nil {
+		t.Fatalf("update approx off: %v", err)
+	}
+	if up.Approx {
+		t.Errorf("approx should be off, got %+v", up)
+	}
+
+	// validation errors, and the row is untouched
+	for _, c := range []struct{ name, date, text string }{
+		{"missing date", "", "first steps"},
+		{"non-iso date", "12-12-2025", "first steps"},
+		{"empty text", "2022-07-01", "   "},
+	} {
+		if _, err := st.UpdateMilestone(m.ID, "louis", c.date, false, c.text); err == nil {
+			t.Errorf("%s: expected error, got none", c.name)
+		}
+	}
+	if _, err := st.UpdateMilestone(m.ID, "yael", "2022-07-01", false, "first steps"); err == nil {
+		t.Errorf("unknown kid: expected error, got none")
+	}
+	got, err := st.GetMilestone(m.ID)
+	if err != nil {
+		t.Fatalf("get after failed updates: %v", err)
+	}
+	if got.Kid != "louis" || got.Date != "2022-07-01" || got.Approx || got.Text != "stands alone" {
+		t.Errorf("failed updates must not write: %+v", got)
+	}
+
+	// unknown ids are ErrNotFound
+	if _, err := st.UpdateMilestone(999, "tom", "2020-01-01", false, "x"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("update missing milestone: expected ErrNotFound, got %v", err)
 	}
 }

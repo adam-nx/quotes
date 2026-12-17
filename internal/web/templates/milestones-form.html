@@ -1,0 +1,27 @@
+{{/* milestone add/edit form — one set serves both, like form.html does for
+      quotes. date is a type=date input like the quotes form, approx is the
+      "~" checkbox (approx dates render "around …" on the kid pages), text
+      is a textarea. */}}
+{{define "content"}}
+<h1>{{.Title}} · {{.Kid}}</h1>
+{{with .Err}}<p class="error" role="alert">{{.}}</p>{{end}}
+<form class="milestone-form" method="post" action="{{.Action}}">
+	<div class="field">
+		<label for="m-date">date</label>
+		<input id="m-date" type="date" name="date" value="{{.Date}}" required>
+	</div>
+	<div class="field">
+		<label class="check" for="m-approx">
+			<input id="m-approx" type="checkbox" name="approx"{{if .Approx}} checked{{end}}> ~ approximate date <span class="muted">(renders "around …")</span>
+		</label>
+	</div>
+	<div class="field">
+		<label for="m-text">milestone</label>
+		<textarea id="m-text" name="text" rows="2" dir="auto" required>{{.Text}}</textarea>
+	</div>
+	<div class="actions">
+		<button class="btn primary" type="submit">save</button>
+		<a class="btn" href="{{.Back}}">cancel</a>
+	</div>
+</form>
+{{end}}

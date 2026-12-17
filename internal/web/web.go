@@ -42,14 +42,15 @@ func New(st *store.Store) (*Server, error) {
 		"heDir": func(v any) template.HTMLAttr { return template.HTMLAttr(heDir(v)) },
 	}
 	sets := map[string][]string{
-		"list":           {"templates/layout.html", "templates/shared.html", "templates/list.html"},
-		"quote":          {"templates/layout.html", "templates/shared.html", "templates/quote.html"},
-		"form":           {"templates/layout.html", "templates/shared.html", "templates/form.html"},
-		"milestones":     {"templates/layout.html", "templates/shared.html", "templates/milestones.html"},
-		"milestones-kid": {"templates/layout.html", "templates/shared.html", "templates/milestones-kid.html"},
-		"landing":        {"templates/layout.html", "templates/shared.html", "templates/landing.html"},
-		"random":         {"templates/layout.html", "templates/shared.html", "templates/random.html"},
-		"qa":             {"templates/layout.html", "templates/shared.html", "templates/qa.html"},
+		"list":            {"templates/layout.html", "templates/shared.html", "templates/list.html"},
+		"quote":           {"templates/layout.html", "templates/shared.html", "templates/quote.html"},
+		"form":            {"templates/layout.html", "templates/shared.html", "templates/form.html"},
+		"milestones":      {"templates/layout.html", "templates/shared.html", "templates/milestones.html"},
+		"milestones-kid":  {"templates/layout.html", "templates/shared.html", "templates/milestones-kid.html"},
+		"milestones-form": {"templates/layout.html", "templates/shared.html", "templates/milestones-form.html"},
+		"landing":         {"templates/layout.html", "templates/shared.html", "templates/landing.html"},
+		"random":          {"templates/layout.html", "templates/shared.html", "templates/random.html"},
+		"qa":              {"templates/layout.html", "templates/shared.html", "templates/qa.html"},
 	}
 	tmpl := make(map[string]*template.Template, len(sets))
 	for name, files := range sets {
@@ -82,6 +83,15 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /quotes/{id}/edit", s.handleUpdate)
 	mux.HandleFunc("GET /milestones", s.handleMilestones)
 	mux.HandleFunc("GET /milestones/{kid}", s.handleMilestonesKid)
+	// milestone add/edit: kid-scoped new form + id-addressed edit form (both
+	// 3 segments — they don't collide with the 2-segment kid page above, and
+	// the edit path follows the quote convention /quotes/{id}/edit. the
+	// brief's /milestones/edit/{id} shape panics the mux: it overlaps
+	// {kid}/new on /milestones/edit/new with no specificity winner)
+	mux.HandleFunc("GET /milestones/{kid}/new", s.handleMilestoneNew)
+	mux.HandleFunc("POST /milestones/{kid}/new", s.handleMilestoneCreate)
+	mux.HandleFunc("GET /milestones/{id}/edit", s.handleMilestoneEdit)
+	mux.HandleFunc("POST /milestones/{id}/edit", s.handleMilestoneUpdate)
 	// random quote: one rolled quote, "another →" re-rolls it in place
 	mux.HandleFunc("GET /random", s.handleRandom)
 	// qa report: the audit write-up (embedded qa-report.md) with quote ids

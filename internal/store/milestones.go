@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
@@ -41,8 +42,9 @@ func (m *Milestone) validate() error {
 }
 
 // CreateMilestone inserts a new milestone for kid, stamping created_at now.
-// New milestones are added db-first for now (no ui yet) — this is also what
-// the one-time import uses.
+// This is what the one-time import used and what the add form posts through;
+// milestones stay revision-less (no before/after snapshots, no dedupe, no
+// fts) — delete exists only at the store/db level, there is no ui for it.
 func (s *Store) CreateMilestone(kid, date string, approx bool, text string) (Milestone, error) {
 	m := Milestone{Kid: kid, Date: date, Approx: approx, Text: text}
 	if err := m.validate(); err != nil {
@@ -66,6 +68,57 @@ func (s *Store) CreateMilestone(kid, date string, approx bool, text string) (Mil
 	if err != nil {
 		return Milestone{}, err
 	}
+	return m, nil
+}
+
+// GetMilestone returns one milestone by id, ErrNotFound when it doesn't
+// exist (mirrors GetQuote).
+func (s *Store) GetMilestone(id int64) (Milestone, error) {
+	var m Milestone
+	var approx int
+	err := s.db.QueryRow(
+		`SELECT id, kid, date, approx, text, created_at
+		 FROM milestones WHERE id = ?`, id,
+	).Scan(&m.ID, &m.Kid, &m.Date, &approx, &m.Text, &m.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Milestone{}, ErrNotFound
+	}
+	if err != nil {
+		return Milestone{}, err
+	}
+	m.Approx = approx != 0
+	return m, nil
+}
+
+// UpdateMilestone loads the milestone (ErrNotFound when the id is unknown),
+// validates the new values with the same rules as create, and rewrites
+// kid/date/approx/text — created_at stays as it was. Kid changes are allowed
+// here (the store doesn't care) but the web ui keeps the loaded kid.
+func (s *Store) UpdateMilestone(id int64, kid, date string, approx bool, text string) (Milestone, error) {
+	before, err := s.GetMilestone(id)
+	if err != nil {
+		return Milestone{}, err
+	}
+	m := Milestone{ID: id, Kid: kid, Date: date, Approx: approx, Text: text}
+	if err := m.validate(); err != nil {
+		return Milestone{}, err
+	}
+	m.Text = strings.TrimSpace(m.Text)
+	var approxInt int
+	if approx {
+		approxInt = 1
+	}
+	res, err := s.db.Exec(
+		`UPDATE milestones SET kid = ?, date = ?, approx = ?, text = ? WHERE id = ?`,
+		m.Kid, m.Date, approxInt, m.Text, m.ID,
+	)
+	if err != nil {
+		return Milestone{}, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return Milestone{}, ErrNotFound
+	}
+	m.CreatedAt = before.CreatedAt
 	return m, nil
 }
 

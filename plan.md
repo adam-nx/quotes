@@ -348,3 +348,71 @@ build. recorded here so it's not re-planned:
   - **no-js caveat** (accepted): without js the picker doesn't persist —
     fine; without js you'd be re-picking per form post anyway.
 - verdict: **cookie is correct and shipped. no changes.**
+
+## ask (2026-12-17): milestones add/edit ui — minimal scope
+
+milestones were db-first since the import: 60 rows in prod, no way to add
+or fix one from the app. this adds the minimal ui for it, scope agreed
+upfront: **add + edit only** — no delete button, no revision history, no
+migration (milestones stay revision-less; nothing records the acting
+user), ui copy lowercase english like the rest of the app.
+
+- **store**: `GetMilestone(id)` (ErrNotFound on missing, mirrors GetQuote)
+  and `UpdateMilestone(id, kid, date, approx, text)` — load-or-404, same
+  validation as create, text trimmed, created_at untouched. kid changes are
+  allowed at the store level but the ui doesn't offer them.
+- **routes**: `GET/POST /milestones/{kid}/new` (kid from the path,
+  `kidBirth` validates, unknown kid → 404) and `GET/POST
+  /milestones/{id}/edit`. the edit path follows the quote convention
+  (`/quotes/{id}/edit`), **not** the first-sketched
+  `/milestones/edit/{id}` — that shape overlaps `{kid}/new` on
+  `/milestones/edit/new` with no specificity winner, and the go 1.22 mux
+  **panics** at registration (found by the gate run, not guessed).
+- **templates**: one new set, `milestones-form.html`, serving both new and
+  edit the way form.html serves quote new+edit. fields: date (`type="date"`,
+  today pre-filled), approx checkbox ("~ approximate date" — approx dates
+  render "around …" on the kid pages), text textarea. 422 re-render keeps
+  the error on top + typed input, success redirects to `/milestones/{kid}`.
+- **kid page**: "+ add milestone" primary button in the existing `.page-head`
+  (same pattern as "+ add quote" in list.html) + a muted "edit" link at the
+  end of each `.tl-meta` row (inside the `dir="ltr"` row, so the rtl flip
+  on hebrew entries never touches it).
+- **css**: `label.check` (checkbox labels — the global
+  `input { width: 100% }` would blow the box up) + a `textarea` rule; no
+  other layout changes.
+
+build order:
+
+1. [x] store: `GetMilestone` + `UpdateMilestone` + tests (found/not-found,
+   validation, fields change, created_at untouched, approx flips both
+   ways).
+   (done 2026-12-17: internal/store/milestones.go +
+   milestones_test.go — `TestGetMilestone`, `TestUpdateMilestone`.)
+2. [x] web: routes, `milestones_form.go` handlers, `milestones-form.html`
+   set, kid-page add button + edit links, css.
+   (done 2026-12-17: internal/web/milestones_form.go, web.go routes +
+   template-set registration, milestones-kid.html, style.css. edit route
+   reshaped to `/milestones/{id}/edit` after the mux-conflict panic above.)
+3. [x] web tests: new form both kids + 404s, create incl. approx (→
+   "around …" + ~chip), 422 keeps input, edit pre-fill + update, unknown id
+   404s, kid-page add button + edit links, routing test proving the
+   2-segment kid page and both 3-segment routes coexist.
+   (done 2026-12-17: `TestMilestoneNewForm`, `TestMilestoneCreateFlow`,
+   `TestMilestoneCreateValidationKeepsInput`, `TestMilestoneEditFlow`,
+   `TestMilestoneEditNotFound`, `TestMilestonesKidPageHasAddAndEditLinks`,
+   `TestMilestonesRouting` + the `seedMilestone` helper in web_test.go.)
+4. [x] gates: build, `go test ./... -count=1`, `gofmt -l .`, `go vet ./...`
+   — all green.
+5. [x] dev-server smoke on a picked high-range port: healthz, both new
+   forms, create (approx) → kid page with "around" + ~chip, edit form
+   pre-fill, edit post → kid page updated, 422s keep input, 404s, server
+   killed by exact verified pid (prod container untouched), temp db +
+   logs removed.
+6. [x] docs: AGENTS.md (store milestones bullet, pages list, milestones
+   pages + new forms section, testing bullets) + this plan section.
+7. [ ] commit/push to master — **no coolify deploy**: one deploy covering
+   this and the next task happens after review.
+
+out of scope (still true): delete (db/store-only), revisions/user stamping
+for milestones, moving a milestone between kids from the ui, fts/dedupe for
+milestones.

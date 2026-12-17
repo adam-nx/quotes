@@ -531,6 +531,35 @@ select:focus {
 	border-color: var(--accent);
 }
 
+/* checkbox labels (milestone "~ approximate date"): inline row, and the
+   global `input { width: 100% }` must not blow the box up */
+label.check {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+	margin-bottom: 0.25rem;
+	font-weight: 600;
+	font-size: 0.9rem;
+}
+
+label.check input {
+	flex: none;
+	width: auto;
+	max-width: none;
+}
+
+textarea {
+	font: inherit;
+	width: 100%;
+	max-width: 640px;
+	padding: 0.45rem 0.6rem;
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	background: #fff;
+	color: var(--ink);
+}
+
 fieldset.lines-field {
 	border: 1px solid var(--border);
 	border-radius: 10px;

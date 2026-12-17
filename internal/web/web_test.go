@@ -666,6 +666,264 @@ func seedQuote(t *testing.T, st *store.Store, date string, lines ...store.Line) 
 	}
 }
 
+// seedMilestone creates one milestone so the milestone-form tests don't
+// repeat the boilerplate. Returns the stored row (id + created_at included).
+func seedMilestone(t *testing.T, st *store.Store, kid, date string, approx bool, text string) store.Milestone {
+	t.Helper()
+	m, err := st.CreateMilestone(kid, date, approx, text)
+	if err != nil {
+		t.Fatalf("create milestone %s %s: %v", kid, date, err)
+	}
+	return m
+}
+
+// TestMilestoneNewForm: the add form renders for both kids (with today's
+// date pre-filled) and 404s for unknown kids.
+func TestMilestoneNewForm(t *testing.T) {
+	_, ts := newTestServer(t)
+	pinClock(t, time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
+	for _, kid := range []string{"tom", "louis"} {
+		code, body := getBody(t, ts, "/milestones/"+kid+"/new", nil)
+		if code != http.StatusOK {
+			t.Fatalf("GET /milestones/%s/new = %d", kid, code)
+		}
+		for _, want := range []string{
+			"<h1>add a milestone · " + kid + "</h1>",
+			`action="/milestones/` + kid + `/new"`,
+			`type="date" name="date" value="2026-12-17"`,
+			`type="checkbox" name="approx"`,
+			`<textarea id="m-text" name="text"`,
+			`class="btn primary" type="submit">save</button>`,
+			`href="/milestones/` + kid + `">cancel</a>`,
+		} {
+			if !strings.Contains(body, want) {
+				t.Errorf("/milestones/%s/new missing %q:\n%s", kid, want, body)
+			}
+		}
+	}
+	// unknown kids 404 (kidBirth is the validator)
+	if code, _ := getBody(t, ts, "/milestones/other/new", nil); code != http.StatusNotFound {
+		t.Errorf("GET /milestones/other/new = %d, want 404", code)
+	}
+	if code, _ := getBody(t, ts, "/milestones/edit", nil); code != http.StatusNotFound {
+		t.Errorf("GET /milestones/edit = %d, want 404 (bad kid)", code)
+	}
+}
+
+// TestMilestoneCreateFlow: POST the add form → redirect to the kid page, the
+// entry shows up there with the "around" date + ~ age chip (approx=on).
+func TestMilestoneCreateFlow(t *testing.T) {
+	st, ts := newTestServer(t)
+	form := url.Values{}
+	form.Set("date", "2020-03-28")
+	form.Set("approx", "on")
+	form.Set("text", "first steps")
+	res, body := postForm(t, ts, "/milestones/tom/new", form)
+	if res.StatusCode != http.StatusSeeOther {
+		t.Fatalf("POST /milestones/tom/new = %d, body:\n%s", res.StatusCode, body)
+	}
+	if loc := res.Header.Get("Location"); loc != "/milestones/tom" {
+		t.Errorf("redirect location = %q, want /milestones/tom", loc)
+	}
+	// stored, and only for tom
+	if m, err := st.GetMilestone(1); err != nil || m.Kid != "tom" || !m.Approx || m.Text != "first steps" {
+		t.Errorf("stored milestone wrong: %+v (%v)", m, err)
+	}
+	code, body := getBody(t, ts, "/milestones/tom", nil)
+	if code != http.StatusOK {
+		t.Fatalf("GET /milestones/tom = %d", code)
+	}
+	for _, want := range []string{
+		"around march 2020",
+		`<span class="age-chip">~11m</span>`,
+		"first steps",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("kid page missing %q:\n%s", want, body)
+		}
+	}
+	_, body = getBody(t, ts, "/milestones/louis", nil)
+	if strings.Contains(body, "first steps") {
+		t.Errorf("louis page should not show tom entries:\n%s", body)
+	}
+}
+
+// TestMilestoneCreateValidationKeepsInput: bad date / empty text re-render
+// the form as 422 with the error on top and the typed input preserved.
+func TestMilestoneCreateValidationKeepsInput(t *testing.T) {
+	_, ts := newTestServer(t)
+	for _, c := range []struct{ name, date, text string }{
+		{"bad date", "28/03/2020", "first steps"},
+		{"empty text", "2020-03-28", "   "},
+	} {
+		form := url.Values{}
+		form.Set("date", c.date)
+		form.Set("approx", "on")
+		form.Set("text", c.text)
+		res, body := postForm(t, ts, "/milestones/louis/new", form)
+		if res.StatusCode != http.StatusUnprocessableEntity {
+			t.Errorf("%s: POST = %d, want 422", c.name, res.StatusCode)
+		}
+		if !strings.Contains(body, `<p class="error" role="alert">`) {
+			t.Errorf("%s: error banner missing:\n%s", c.name, body)
+		}
+		// typed input survives the re-render (date raw, approx checked, text trimmed)
+		if !strings.Contains(body, `value="`+c.date+`"`) {
+			t.Errorf("%s: date not preserved:\n%s", c.name, body)
+		}
+		if !strings.Contains(body, `type="checkbox" name="approx" checked`) {
+			t.Errorf("%s: approx checkbox should stay checked:\n%s", c.name, body)
+		}
+	}
+	// a failed create writes nothing
+	if code, _ := getBody(t, ts, "/milestones/louis", nil); code != http.StatusOK {
+		t.Fatalf("GET /milestones/louis = %d", code)
+	}
+}
+
+// TestMilestoneEditFlow: the edit form pre-fills from the stored row, and
+// POST updates the fields (approx round-trips) with created_at untouched.
+func TestMilestoneEditFlow(t *testing.T) {
+	st, ts := newTestServer(t)
+	m := seedMilestone(t, st, "louis", "2023-03-20", true, "climbs everything")
+
+	// pre-filled form
+	code, body := getBody(t, ts, "/milestones/1/edit", nil)
+	if code != http.StatusOK {
+		t.Fatalf("GET /milestones/1/edit = %d", code)
+	}
+	for _, want := range []string{
+		"<h1>edit milestone · louis</h1>",
+		`action="/milestones/1/edit"`,
+		`value="2023-03-20"`,
+		`type="checkbox" name="approx" checked`,
+		">climbs everything</textarea>",
+		`href="/milestones/louis">cancel</a>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("edit form missing %q:\n%s", want, body)
+		}
+	}
+
+	// POST: date + text change, approx flips off
+	form := url.Values{}
+	form.Set("date", "2023-03-21")
+	form.Set("text", "climbs the wardrobe")
+	res, body := postForm(t, ts, "/milestones/1/edit", form)
+	if res.StatusCode != http.StatusSeeOther {
+		t.Fatalf("POST edit = %d, body:\n%s", res.StatusCode, body)
+	}
+	if loc := res.Header.Get("Location"); loc != "/milestones/louis" {
+		t.Errorf("redirect location = %q, want /milestones/louis", loc)
+	}
+	got, err := st.GetMilestone(m.ID)
+	if err != nil {
+		t.Fatalf("get after edit: %v", err)
+	}
+	if got.Date != "2023-03-21" || got.Approx || got.Text != "climbs the wardrobe" || got.Kid != "louis" {
+		t.Errorf("edit not persisted: %+v", got)
+	}
+	if got.CreatedAt != m.CreatedAt {
+		t.Errorf("created_at must stay: got %q, want %q", got.CreatedAt, m.CreatedAt)
+	}
+
+	// kid page shows the new content, no chip ~ prefix anymore (approx off)
+	_, body = getBody(t, ts, "/milestones/louis", nil)
+	for _, want := range []string{"tuesday 21st march 2023", "climbs the wardrobe"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("kid page missing %q:\n%s", want, body)
+		}
+	}
+	if strings.Contains(body, "~8m") {
+		t.Errorf("age chip should lose the ~ prefix (approx off):\n%s", body)
+	}
+
+	// validation failure on edit → 422 with input preserved, row untouched
+	form = url.Values{}
+	form.Set("date", "21/03/2023")
+	form.Set("text", "edited text")
+	res, body = postForm(t, ts, "/milestones/1/edit", form)
+	if res.StatusCode != http.StatusUnprocessableEntity {
+		t.Errorf("bad date edit = %d, want 422", res.StatusCode)
+	}
+	if !strings.Contains(body, "edited text") {
+		t.Errorf("typed text should survive the 422:\n%s", body)
+	}
+	got, _ = st.GetMilestone(m.ID)
+	if got.Text != "climbs the wardrobe" {
+		t.Errorf("failed edit must not write: %+v", got)
+	}
+}
+
+// TestMilestoneEditNotFound: unknown or malformed ids 404 on both GET and
+// POST — /milestones/{id}/edit routes to the edit handler, not the kid page.
+func TestMilestoneEditNotFound(t *testing.T) {
+	st, ts := newTestServer(t)
+	seedMilestone(t, st, "tom", "2019-04-23", false, "born 6:14, 3.042kg")
+	for _, path := range []string{"/milestones/999/edit", "/milestones/abc/edit", "/milestones/0/edit"} {
+		if code, _ := getBody(t, ts, path, nil); code != http.StatusNotFound {
+			t.Errorf("GET %s = %d, want 404", path, code)
+		}
+		form := url.Values{}
+		form.Set("date", "2020-01-01")
+		form.Set("text", "x")
+		res, _ := postForm(t, ts, path, form)
+		if res.StatusCode != http.StatusNotFound {
+			t.Errorf("POST %s = %d, want 404", path, res.StatusCode)
+		}
+	}
+}
+
+// TestMilestonesKidPageHasAddAndEditLinks: the kid page carries the
+// "+ add milestone" primary button in its page head and a muted "edit" link
+// on every timeline entry.
+func TestMilestonesKidPageHasAddAndEditLinks(t *testing.T) {
+	st, ts := newTestServer(t)
+	seedMilestone(t, st, "tom", "2019-04-23", false, "born 6:14, 3.042kg")
+	seedMilestone(t, st, "tom", "2021-02-02", false, "first word")
+	code, body := getBody(t, ts, "/milestones/tom", nil)
+	if code != http.StatusOK {
+		t.Fatalf("GET /milestones/tom = %d", code)
+	}
+	if !strings.Contains(body, `<a class="btn primary" href="/milestones/tom/new">+ add milestone</a>`) {
+		t.Errorf("kid page missing the + add milestone button:\n%s", body)
+	}
+	if got := strings.Count(body, `<a class="muted tl-edit" href="/milestones/`); got != 2 {
+		t.Errorf("kid page should carry 2 edit links, got %d:\n%s", got, body)
+	}
+	if !strings.Contains(body, `<a class="muted tl-edit" href="/milestones/1/edit">edit</a>`) {
+		t.Errorf("kid page missing the first entry's edit link:\n%s", body)
+	}
+}
+
+// TestMilestonesRouting: the 3-segment milestone routes coexist with the
+// 2-segment kid page — {id}/edit follows /quotes/{id}/edit, and {kid}/new
+// routes to the add form for a real kid name (RegisterRoutes would panic at
+// setup time if the patterns collided).
+func TestMilestonesRouting(t *testing.T) {
+	st, ts := newTestServer(t)
+	seedMilestone(t, st, "tom", "2019-04-23", false, "born 6:14, 3.042kg")
+
+	// /milestones/tom → the kid page (h1 + timeline), not a form
+	_, body := getBody(t, ts, "/milestones/tom", nil)
+	if !strings.Contains(body, "<h1>tom</h1>") || !strings.Contains(body, `<ol class="timeline">`) {
+		t.Errorf("/milestones/tom should be the kid page:\n%s", body)
+	}
+
+	// /milestones/tom/new → the add form (kid from the path)
+	code, body := getBody(t, ts, "/milestones/tom/new", nil)
+	if code != http.StatusOK || !strings.Contains(body, `action="/milestones/tom/new"`) {
+		t.Errorf("/milestones/tom/new should be the add form:\n%s", body)
+	}
+
+	// /milestones/1/edit → the edit form for the stored milestone (would be
+	// 404 if the {id} were mistaken for a kid)
+	code, body = getBody(t, ts, "/milestones/1/edit", nil)
+	if code != http.StatusOK || !strings.Contains(body, "<h1>edit milestone · tom</h1>") {
+		t.Errorf("/milestones/1/edit should be the edit form:\n%s", body)
+	}
+}
+
 func TestKidPagesPrefilter(t *testing.T) {
 	st, ts := newTestServer(t)
 	seedQuote(t, st, "2025-12-12",

@@ -135,7 +135,10 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   non-empty text; created_at is stamped in go. `ListMilestones()` returns
   all ordered by kid, date, id (louis before tom alphabetically — the web
   layer filters per kid itself, so the store's kid order doesn't matter). no revisions/dedupe/fts for milestones:
-  db-first, one-time import for now.
+  add/edit ui posts straight through the store (`GetMilestone`/`UpdateMilestone`:
+  load-or-404, same validation as create, created_at untouched — kid changes
+  allowed at the store level but not offered by the ui); delete stays
+  db/store-only (no ui, no route), and nothing records the acting user.
 - **milestones import (2026-12-17, done)**: 60 rows in prod (28 louis +
   32 tom), one per source line, imported with a throwaway
   `CreateMilestone` runner (not kept in the repo — `internal/` can't be
@@ -209,7 +212,8 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   conversations included), `/quotes/new`, `/quotes/{id}` (quote rendered like
   the prompt.md example + change history + edit), `/quotes/{id}/edit`,
   `/milestones` (chooser) + `/milestones/{kid}` (per-kid milestones, see
-  below), `/random` (a rolled quote, see below), `/qa` (the qa report, see below).
+  below), `/milestones/{kid}/new` + `/milestones/{id}/edit` (milestone
+  add/edit forms, see below), `/random` (a rolled quote, see below), `/qa` (the qa report, see below).
   **delete is api-only (2026-12-17)**: the web ui has no delete button and no
   `POST /quotes/{id}/delete` route — the quote page's `.actions` holds just
   the edit link (`.btn.danger` css removed with it). deletion still exists
@@ -322,7 +326,26 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   with css keeping dates left (`.tl-item.he` rules). kid quote pages
   (/tom, /louis) link "milestones →" to their own milestones page; back
   links: kid pages "← milestones · all quotes", the chooser "← all
-  quotes".
+  quotes". the kid page's `.page-head` also carries a **"+ add milestone"**
+  primary button (same markup pattern as "+ add quote" in list.html) and
+  every timeline entry ends its `.tl-meta` row with a muted **"edit" link**
+  (`.tl-edit`, inside the `dir="ltr"` meta row so it never rides the rtl
+  flip).
+- **milestone add/edit forms** (`internal/web/milestones_form.go` +
+  `milestones-form.html` template set — one set serves both, the way
+  form.html serves quote new+edit). routes: `GET/POST /milestones/{kid}/new`
+  (kid from the path, `kidBirth` is the validator, unknown kid → 404) and
+  `GET/POST /milestones/{id}/edit` (id from the path — follows the quote
+  convention `/quotes/{id}/edit`, **not** `/milestones/edit/{id}`: that
+  shape overlaps `{kid}/new` on `/milestones/edit/new` with no specificity
+  winner and panics the go 1.22 mux). fields: date (`type="date"`, today
+  pre-filled on the blank form), approx checkbox ("~ approximate date"),
+  text textarea. validation failure re-renders as **422 with the error on
+  top + typed input preserved** (the quote-form pattern); success redirects
+  to `/milestones/{kid}`. the edit form pre-fills from `GetMilestone`, and
+  the kid comes from the loaded row (the ui never moves a milestone between
+  kids). **no delete**: milestone deletion exists only at the store/db
+  level, and **no revisions** — nothing records who edited or what changed.
 - **tap-to-view + copy button** (step 8, retargeted 2026-12-17 — was
   tap-to-`/edit`): quote cards on the list, kid pages and landing carry
   **`data-id`** and open **`/quotes/{id}`** (the quote view) when tapped
@@ -479,12 +502,19 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   dedupe (incl. backfill-on-reopen, update re-hash), revisions/diff, delete
   keeps revision, **revised-quote ids** (`revisions_test.go` — update
   revisions only, deleted-but-edited ids still returned), **random quote**
-  (real picks + lines, ≥2 distinct across 50 rolls, ErrNotFound on empty).
+  (real picks + lines, ≥2 distinct across 50 rolls, ErrNotFound on empty),
+  **milestone get/update** (`milestones_test.go` — Get found/not-found,
+  update changes fields + created_at untouched + approx flips both ways,
+  validation errors write nothing).
 - web tests (`internal/web/web_test.go`, httptest + in-memory store): empty
   state, list rendering incl. hebrew, create flow with inline new-speaker,
   validation error keeps input, update+delete, htmx fragment, pagination
   links, 404s, healthz, user cookie, kid-page prefilter/path-keeping,
-  milestones chooser + per-kid pages (timeline, age chips, he handling, 404s), **nav menu** (`TestNavMenu` — menu markup + every link
+  milestones chooser + per-kid pages (timeline, age chips, he handling, 404s), **milestone
+  add/edit forms** (`TestMilestone*` — new form both kids + bad-kid 404,
+  create incl. approx → "around …" + ~chip, 422 keeps input, edit pre-fill +
+  update + created_at untouched, unknown id 404s, kid-page add button +
+  edit links, 3-segment route coexistence), **nav menu** (`TestNavMenu` — menu markup + every link
   asserted on all six pages), **landing** (pick deterministic via the
   `web.clock` pin — same day same quote, ≥2 distinct picks across a fixed
   365-day range; links out; empty state) **and the `/?…` → 301 `/quotes?…`
