@@ -197,15 +197,22 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   filters. instant by default — no `smooth` modifier anywhere. tests assert
   the exact `hx-swap` string via the `showTopSwap` const in `web_test.go`.
 - **nav menu** (phase 3): the topbar is brand + one `<details class="menu">`
-  dropdown + the user picker — no JS needed to open (details/summary,
+  dropdown + the global **`+ add quote` button** + the user picker — no JS
+  needed to open the menu (details/summary,
   keyboard-focusable ☰ summary with a visually-hidden "menu" label via the
   `.vh` utility); `app.js` closes an open menu on outside click (delegated
   document listener; navigation is a full load so it self-closes anyway).
   `.menu-links` (absolute-positioned dropdown card, same css vars) holds
   **home, all quotes, tom, louis, milestones, random, qa report, + add quote**. the
   topbar stays in-flow/not sticky (the pager `show:#quotes-list:top` swap
-  modifier depends on it) — `space-between` was dropped, the picker is
-  `margin-left: auto`.
+  modifier depends on it) — `space-between` was dropped, and (2026-12-17)
+  the `margin-left: auto` moved from the picker to **`.topbar-add`** (the
+  add button), so the button + picker group at the right end together.
+  the button is a `.btn primary` link to `/quotes/new` rendered by the
+  layout, so it shows on **every page**; the word "quote" sits in a
+  `.topbar-add-word` span that hides below **420px**
+  (`@media (max-width: 420px)`), so narrow phones read "+ add" and the bar
+  never overflows or wraps (`white-space: nowrap` on the button).
 - pages: `/` (**landing** — quote of the day, see below), `/quotes` (the full
   list, newest first, paginated, filter bar), `/tom` + `/louis` (preset lists —
   same view filtered to quotes with ≥1 line by תום / לואי, mixed
@@ -225,9 +232,13 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   the pick is deterministic: **fnv-1a (64-bit) of the seed mod the total quote
   count → `LIMIT 1 OFFSET n` ordered by id** — stable across reloads within a
   day, changes at midnight, never random per load. empty store → empty landing
-  with an add link. the quote card links to `/quotes/{id}`; below it quick
-  links (`.landing-links` cards): tom, louis, milestones, all quotes, random
-  quote, + add quote — every page is reachable from the landing. **`/` with
+  with an add link. the quote card links to `/quotes/{id}`; below it (2026-12-17,
+  "less is more" — was a `.landing-links` row of `.btn` cards) sits one quiet
+  centered line of muted links (`<p class="landing-nav muted">`, css
+  `.landing-nav`: centered, 0.9rem, muted color, accent on hover):
+  **tom · louis · milestones · all quotes · random** — plain links, no button
+  styling, and the `+ add quote` entry is the topbar's now. the line renders
+  on the empty landing too, so every page stays reachable from `/`. **`/` with
   any query params redirects (301, permanent — the list is never coming back
   to `/`) to the same params on `/quotes`**; bare `/` (no params) is the
   landing.
@@ -298,12 +309,13 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   `/milestones/tom` / `/milestones/louis` in the page head (`.page-head-title` wrapper
   in style.css). htmx fragment behavior identical (`HX-Request` →
   listfragment only).
-- **page head spacing**: `.page-head` (the h1 + "+ add quote" button row,
-  rendered only by `list.html` → `/quotes`, `/tom`, `/louis`) carries
-  `margin-bottom: 1rem` — without it the button row sat flush against the
-  `.filters` form beneath it (the "+ add quote" button touched the search
-  box/filter button). quote + milestones pages don't render `.page-head`
-  and are unaffected.
+- **page head spacing**: `.page-head` (the h1 row — kid pages add their
+  "milestones →" link inside `.page-head-title`; the "+ add quote" button
+  that used to sit at its right end moved to the topbar on 2026-12-17,
+  duplicates dropped), rendered only by `list.html` → `/quotes`, `/tom`,
+  `/louis`, carries `margin-bottom: 1rem` — without it the head sat flush
+  against the `.filters` form beneath it. quote + milestones pages don't
+  render `.page-head` and are unaffected.
 - **milestones pages** (`internal/web/milestones.go`): **split per kid**
   (2026-12-17, was one page with two sections). `GET /milestones` is a
   **chooser** — one card per kid (name, "born …" line, count + age today)
@@ -333,7 +345,8 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   (/tom, /louis) link "milestones →" to their own milestones page; back
   links: kid pages "← milestones · all quotes", the chooser "← all
   quotes". the kid page's `.page-head` also carries a **"+ add milestone"**
-  primary button (same markup pattern as "+ add quote" in list.html) and
+  primary button (same markup pattern the "+ add quote" button used when it
+  lived in `list.html` — the quote add button is in the topbar now) and
   every timeline entry ends its `.tl-meta` row with a muted **"edit" link**
   (`.tl-edit`, inside the `dir="ltr"` meta row so it never rides the rtl
   flip).
@@ -521,9 +534,13 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   create incl. approx → "around …" + ~chip, 422 keeps input, edit pre-fill +
   update + created_at untouched, unknown id 404s, kid-page add button +
   edit links, 3-segment route coexistence), **nav menu** (`TestNavMenu` — menu markup + every link
-  asserted on all six pages), **landing** (pick deterministic via the
+  asserted on all six pages) + **topbar add button**
+  (`TestTopbarAddQuoteOnEveryPage` — the `+ add quote` `.topbar-add` primary
+  button renders on every page, before the picker, and the list page-heads
+  carry no duplicate), **landing** (pick deterministic via the
   `web.clock` pin — same day same quote, ≥2 distinct picks across a fixed
-  365-day range; links out; empty state) **and the `/?…` → 301 `/quotes?…`
+  365-day range; muted links line `TestLandingMutedLinksLine` — all five
+  hrefs, no `.landing-links`, no `.btn` cards in the content; empty state) **and the `/?…` → 301 `/quotes?…`
   redirect**, **random page** (`TestRandomPage*` — renders/rolls seeded
   quotes ≥2 distinct, htmx fragment, empty state, re-roll button wiring).
 - qa page tests (`internal/web/qa_test.go`): the report renders with ids

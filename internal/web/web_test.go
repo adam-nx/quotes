@@ -630,7 +630,8 @@ func TestAgeAt(t *testing.T) {
 // TestNavMenu: the layout's navigation is one <details class="menu">
 // dropdown (details/summary is keyboard-focusable, no JS needed to
 // open/close) whose .menu-links panel carries every page — so all pages
-// stay reachable from the topbar. brand + the user picker stay in the bar.
+// stay reachable from the topbar. brand, the topbar "+ add quote" button
+// (TestTopbarAddQuoteOnEveryPage) and the user picker stay in the bar.
 func TestNavMenu(t *testing.T) {
 	_, ts := newTestServer(t)
 	for _, path := range []string{"/", "/quotes", "/tom", "/louis", "/milestones", "/milestones/tom", "/milestones/louis", "/random", "/quotes/new"} {
@@ -653,6 +654,38 @@ func TestNavMenu(t *testing.T) {
 			if !strings.Contains(body, want) {
 				t.Errorf("nav menu on %s missing %q:\n%s", path, want, body)
 			}
+		}
+	}
+}
+
+// topbarAddBtn: the layout's global add entry — a primary button next to
+// the user picker (margin-left: auto on the button groups the pair right),
+// with the word "quote" in a span so narrow phones can clip it to "+ add".
+const topbarAddBtn = `<a class="btn primary topbar-add" href="/quotes/new">+ add <span class="topbar-add-word">quote</span></a>`
+
+// TestTopbarAddQuoteOnEveryPage: the "+ add quote" button lives in the
+// topbar (layout), so it renders on every page and precedes the user
+// picker; the list page-heads (/quotes, /tom, /louis) no longer carry a
+// duplicate of their own — the .page-head keeps just the h1 (kid pages:
+// + their "milestones →" link).
+func TestTopbarAddQuoteOnEveryPage(t *testing.T) {
+	_, ts := newTestServer(t)
+	for _, path := range []string{"/", "/quotes", "/tom", "/louis", "/milestones", "/milestones/tom", "/milestones/louis", "/random", "/quotes/new"} {
+		_, body := getBody(t, ts, path, nil)
+		if !strings.Contains(body, topbarAddBtn) {
+			t.Errorf("%s missing the topbar + add quote button:\n%s", path, body)
+		}
+		if strings.Index(body, `class="topbar-add"`) > strings.Index(body, `id="user-select"`) {
+			t.Errorf("%s the add button should sit before the user picker:\n%s", path, body)
+		}
+	}
+	for _, path := range []string{"/quotes", "/tom", "/louis"} {
+		_, body := getBody(t, ts, path, nil)
+		if strings.Contains(body, `<a class="btn primary" href="/quotes/new">+ add quote</a>`) {
+			t.Errorf("%s page-head should not carry its own + add quote button:\n%s", path, body)
+		}
+		if !strings.Contains(body, `class="page-head"`) {
+			t.Errorf("%s should keep its page-head (h1 row):\n%s", path, body)
 		}
 	}
 }
@@ -1109,18 +1142,37 @@ func TestLandingEmptyState(t *testing.T) {
 	if !strings.Contains(body, "no quotes yet") || !strings.Contains(body, `href="/quotes/new"`) {
 		t.Errorf("empty landing should link to the add form:\n%s", body)
 	}
+	// the muted links line renders on the empty landing too — the page
+	// stays navigable before the first quote exists
+	if !strings.Contains(body, `class="landing-nav muted"`) {
+		t.Errorf("empty landing should keep the muted links line:\n%s", body)
+	}
 }
 
-func TestLandingLinksOut(t *testing.T) {
+// TestLandingMutedLinksLine: below the quote of the day sits one quiet
+// centered line of plain muted links (tom · louis · milestones · all
+// quotes · random) — the old .landing-links button cards are gone, and no
+// .btn appears in the page content (the only + add quote entry is the
+// topbar's, asserted in TestTopbarAddQuoteOnEveryPage).
+func TestLandingMutedLinksLine(t *testing.T) {
 	st, ts := newTestServer(t)
 	seedQuote(t, st, "2025-12-12", store.Line{Speaker: "סבא", Text: "line"})
 	_, body := getBody(t, ts, "/", nil)
 	for _, want := range []string{
-		`href="/tom"`, `href="/louis"`, `href="/milestones"`,
-		`href="/quotes"`, `href="/random"`, `href="/quotes/new"`,
+		`<p class="landing-nav muted">`,
+		`<a href="/tom">tom</a>`,
+		`<a href="/louis">louis</a>`,
+		`<a href="/milestones">milestones</a>`,
+		`<a href="/quotes">all quotes</a>`,
+		`<a href="/random">random</a>`,
 	} {
 		if !strings.Contains(body, want) {
-			t.Errorf("landing missing link %q:\n%s", want, body)
+			t.Errorf("landing links line missing %q:\n%s", want, body)
+		}
+	}
+	for _, banned := range []string{"landing-links", `<a class="btn" href="/`} {
+		if strings.Contains(body, banned) {
+			t.Errorf("landing links should be plain muted links, not button cards (%q):\n%s", banned, body)
 		}
 	}
 }

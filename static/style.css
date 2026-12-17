@@ -126,10 +126,25 @@ body {
 	white-space: nowrap;
 }
 
+/* the topbar's global "+ add quote" button, next to the user picker —
+   the auto margin moved here from .user-picker so the pair groups right
+   (brand + menu left). the topbar stays in-flow/not sticky. */
+.topbar-add {
+	margin-left: auto;
+	white-space: nowrap; /* the label never wraps inside the flex bar */
+}
+
+/* narrow phones: the full label cramps the bar (~360px viewports), so the
+   word "quote" hides below the breakpoint and the button reads "+ add". */
+@media (max-width: 420px) {
+	.topbar-add .topbar-add-word {
+		display: none;
+	}
+}
+
 .user-picker {
 	font-size: 0.9rem;
 	color: var(--muted);
-	margin-left: auto; /* brand + menu left, picker right */
 }
 
 a {
@@ -469,13 +484,22 @@ h1 {
 	margin-bottom: 1rem;
 }
 
-/* landing: quick links under the quote of the day */
+/* landing: one quiet centered line of muted links under the quote of the
+   day (tom · louis · milestones · all quotes · random) — plain links, no
+   button styling; the global "+ add quote" lives in the topbar instead. */
 
-.landing-links {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.5rem;
+.landing-nav {
 	margin: 1.25rem 0 0;
+	font-size: 0.9rem;
+	text-align: center;
+}
+
+.landing-nav a {
+	color: var(--muted);
+}
+
+.landing-nav a:hover {
+	color: var(--accent);
 }
 
 /* filter bar */

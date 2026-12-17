@@ -456,3 +456,63 @@ build order:
    this plan section.
 5. [ ] commit/push to master — **no coolify deploy**: visual acceptance is
    adam's eyeball on prod after review, deployment happens then.
+
+## ask (2026-12-17): home page redesign — "less is more"
+
+two confirmed design decisions from adam:
+
+1. **"+ add quote" moves into the topbar, next to the "who's adding"
+   picker** — global, and the duplicates go away:
+   - layout.html: `.btn primary` link to `/quotes/new` before the
+     `#user-select` picker; the `margin-left: auto` moved from
+     `.user-picker` to `.topbar-add` so the pair groups right (the picker
+     stays at the far-right corner).
+   - the button rides the layout template, so it shows on **every page**;
+     the duplicate buttons in the `.page-head` of `/quotes`, `/tom`,
+     `/louis` (list.html) are removed — the `.page-head` markup stays
+     (kid pages use it for h1 + "milestones →"; the
+     `margin-bottom: 1rem` spacing rule stays).
+   - **mobile**: on ~360px phones brand + menu + full button + picker
+     overflow, so the word "quote" is wrapped in a `.topbar-add-word`
+     span that hides below `@media (max-width: 420px)` — the button reads
+     "+ add" there, plus `white-space: nowrap` so the label never wraps.
+     the topbar stays in-flow/not sticky (`display: flex;
+     align-items: center` untouched — the pager `show:#quotes-list:top`
+     htmx swap modifier depends on it).
+   - the random page's "another →" re-roll button is **not** part of
+     this — untouched.
+2. **landing below the quote of the day: one quiet muted links line** —
+   the `.landing-links` row of `.btn` cards (tom, louis, milestones, all
+   quotes, random quote, + add quote) is gone, replaced by a single
+   centered `<p class="landing-nav muted">` with plain muted links
+   separated by " · ": **tom · louis · milestones · all quotes · random**
+   (css `.landing-nav`: centered, 0.9rem, muted links, accent hover). the
+   h1, the quote card (copy button, date link, heClass/heDir) and the
+   empty-state copy are untouched; the links line renders on the empty
+   landing too, so `/` stays navigable before the first quote.
+
+build order:
+
+1. [x] templates + css: layout.html topbar button, list.html page-head
+   button removed, landing.html links line, style.css (`.topbar-add` +
+   breakpoint, `.landing-nav`, `.landing-links` removed, auto margin
+   moved).
+2. [x] tests: `TestTopbarAddQuoteOnEveryPage` (button on every page,
+   before the picker, no duplicate in the list page-heads),
+   `TestLandingMutedLinksLine` replaces `TestLandingLinksOut` (five hrefs,
+   no `.landing-links`, no `.btn` cards in the content), empty-state test
+   asserts the links line too; `TestNavMenu` unchanged and still green
+   (menu markup untouched). gate: build, `go test ./... -count=1`,
+   `gofmt -l .` (empty), `go vet ./...` — all green.
+3. [x] dev-server smoke on a picked high-range port (8715, verified free):
+   healthz ok; `/` shows the quote card + the muted links line, no
+   `.landing-links`; `/quotes`, `/tom`, `/louis` show the topbar button
+   and no page-head add button (kid pages keep h1 + milestones →);
+   `/quotes/new` 200; `/random` untouched; `/milestones/tom` shows the
+   topbar button and its own "+ add milestone" button (milestones not
+   part of this change). responder verified by exe path, killed by exact
+   pid, temp db + log removed.
+4. [x] docs: AGENTS.md nav-menu + landing + page-head-spacing sections
+   (and the stale milestones-kid + testing references) updated.
+5. [ ] commit/push to master — **no coolify deploy**: deploy happens
+   after review.

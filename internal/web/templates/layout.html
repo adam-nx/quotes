@@ -24,6 +24,7 @@
 				<a href="/quotes/new">+ add quote</a>
 			</nav>
 		</details>
+		<a class="btn primary topbar-add" href="/quotes/new">+ add <span class="topbar-add-word">quote</span></a>
 		<label class="user-picker">
 			<select id="user-select" title="who's adding?">
 				{{range .Users}}<option value="{{.}}"{{if eq . $.User}} selected{{end}}>{{.}}</option>{{end}}
