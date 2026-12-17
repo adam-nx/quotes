@@ -1,0 +1,9 @@
+.git
+.gitignore
+data/
+quotes.db
+quotes.db-*
+*.log
+plan.md
+Dockerfile
+.dockerignore
