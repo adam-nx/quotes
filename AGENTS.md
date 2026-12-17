@@ -473,7 +473,13 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   static stripped binary ~14 mb. runtime stage `alpine:3.21`, non-root user
   **uid 1000** (matches host adam so the dropbox bind at `/data` is
   writable), `QUOTES_DB=/data/quotes.db`, `EXPOSE 8080`, busybox-wget
-  `HEALTHCHECK` → `/healthz`.
+  `HEALTHCHECK` → `/healthz`. **the build stage COPYs only `cmd`, `internal`,
+  `static` + the root package files (`qareport.go qa-report.md .`) — a new
+  root-level file that the build needs must be added to the COPY list, the
+  first qa deploy failed in ~16s with exactly that** (the mcp token can't
+  read deploy logs — `get_deployment` log summaries need `read:sensitive` —
+  so reproduce locally: copy the same file set into a temp dir and run the
+  same `CGO_ENABLED=0 GOOS=linux go build …` the Dockerfile runs).
 - `.dockerignore` keeps `.git`, local dbs and logs out of the build context.
 - verified: same-flags static binary on the host; real build+run (image
   healthy, db appears in the bind owned `1000:1000`); db persists across

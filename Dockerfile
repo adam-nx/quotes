@@ -10,6 +10,8 @@ RUN go mod download
 COPY cmd cmd
 COPY internal internal
 COPY static static
+# root package: embeds qa-report.md for the /qa page
+COPY qareport.go qa-report.md ./
 
 RUN CGO_ENABLED=0 GOOS=linux \
     go build -trimpath -ldflags="-s -w" -o /out/quotes ./cmd/quotes
