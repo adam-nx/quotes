@@ -457,8 +457,17 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   show 0 `he` entries — the class + attrs show up only if hebrew milestones are
   ever added db-first (the milestones `heDir` spots cover them for free).
 - static assets live under `/static/…` (`/static/htmx.min.js`,
-  `/static/style.css`, `/static/app.js`) — easy to curl the bare filenames by
-  mistake and get a 404.
+  `/static/style.css`, `/static/app.js`, `/static/favicon.svg`) — easy to
+  curl the bare filenames by mistake and get a 404.
+- **favicon** (2026-12-17): hand-rolled `static/favicon.svg` — rounded
+  square in the card cream `#fffdf8`, terracotta (`#c2603e`) speech bubble
+  with a whatsapp-style tail, two bold cream quote commas inside. served by
+  the plain static file server (no route, no `.ico` — the layout's
+  `<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">`
+  points browsers at it on every page). it rides the `static` dir into the
+  docker build (already in the COPY list) and the embed list in
+  `static/embed.go`. `TestFavicon` asserts the link on every page + the
+  asset serving as `image/svg+xml`.
 - ui copy is lowercase english throughout.
 
 ## json api (no auth — vpn only)

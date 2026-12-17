@@ -690,6 +690,40 @@ func TestTopbarAddQuoteOnEveryPage(t *testing.T) {
 	}
 }
 
+// faviconLink: the layout's icon link — a hand-rolled svg (palette-matched
+// speech bubble) served from the embedded static fs, no /favicon.ico needed.
+const faviconLink = `<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">`
+
+// TestFavicon: the icon link renders from the layout on every page, and the
+// asset itself serves with the svg content type.
+func TestFavicon(t *testing.T) {
+	_, ts := newTestServer(t)
+	for _, path := range []string{"/", "/quotes", "/tom", "/louis", "/milestones", "/milestones/tom", "/milestones/louis", "/random", "/quotes/new", "/qa"} {
+		_, body := getBody(t, ts, path, nil)
+		if !strings.Contains(body, faviconLink) {
+			t.Errorf("%s missing the favicon link:\n%s", path, body)
+		}
+	}
+	resp, err := ts.Client().Get(ts.URL + "/static/favicon.svg")
+	if err != nil {
+		t.Fatalf("get favicon: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("GET /static/favicon.svg = %d, want 200", resp.StatusCode)
+	}
+	if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "image/svg+xml") {
+		t.Errorf("favicon content-type = %q, want image/svg+xml", ct)
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read favicon: %v", err)
+	}
+	if !strings.Contains(string(body), `<svg xmlns="http://www.w3.org/2000/svg"`) {
+		t.Errorf("favicon body is not the svg:\n%s", body)
+	}
+}
+
 // seedQuote creates one quote so kid-page tests don't repeat the boilerplate.
 func seedQuote(t *testing.T, st *store.Store, date string, lines ...store.Line) {
 	t.Helper()
