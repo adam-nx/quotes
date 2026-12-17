@@ -145,6 +145,10 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   within a day, changes at midnight, never random per load; `ErrNotFound`
   on an empty store. ids can have gaps after deletes, so the offset query
   is real (`ORDER BY id LIMIT 1 OFFSET n`), not `id = n+1`.
+- **random quote** (`RandomQuote()`, next to DailyQuote in
+  `internal/store/quotes.go`): crypto/rand index over the total quote
+  count, resolved with the same gap-safe `ORDER BY id LIMIT 1 OFFSET n`
+  query; `ErrNotFound` on an empty store.
 - `Validate` is exported (same rules as the write path) so the api can answer
   422 before writing.
 - `store.Snapshot` is the full before/after content stored in revisions;
@@ -160,7 +164,7 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   `"GET /quotes/{id}"`, …) in `internal/web`; `cmd/quotes/main.go` just wires
   store + web.
 - templates parsed once at startup from `go:embed`
-  (`internal/web/templates/{layout,shared,list,quote,form,milestones,landing}.html`),
+  (`internal/web/templates/{layout,shared,list,quote,form,milestones,landing,random}.html`),
   one set per page + `shared.html` partials (`lines`, `linerow`).
 - htmx patterns: pager links `hx-get="/quotes?page=N" hx-target="#quotes-list"
   hx-swap="outerHTML show:#quotes-list:top" hx-push-url="true"`; filter form `hx-get` +
@@ -176,12 +180,23 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   the top of the fresh page without re-scrolling past the page head +
   filters. instant by default — no `smooth` modifier anywhere. tests assert
   the exact `hx-swap` string via the `showTopSwap` const in `web_test.go`.
+- **nav menu** (phase 3): the topbar is brand + one `<details class="menu">`
+  dropdown + the user picker — no JS needed to open (details/summary,
+  keyboard-focusable ☰ summary with a visually-hidden "menu" label via the
+  `.vh` utility); `app.js` closes an open menu on outside click (delegated
+  document listener; navigation is a full load so it self-closes anyway).
+  `.menu-links` (absolute-positioned dropdown card, same css vars) holds
+  **home, all quotes, tom, louis, milestones, random, + add quote**. the
+  topbar stays in-flow/not sticky (the pager `show:#quotes-list:top` swap
+  modifier depends on it) — `space-between` was dropped, the picker is
+  `margin-left: auto`.
 - pages: `/` (**landing** — quote of the day, see below), `/quotes` (the full
   list, newest first, paginated, filter bar), `/tom` + `/louis` (preset lists —
   same view filtered to quotes with ≥1 line by תום / לואי, mixed
   conversations included), `/quotes/new`, `/quotes/{id}` (quote rendered like
   the prompt.md example + change history + edit/delete), `/quotes/{id}/edit`,
-  `/milestones` (read-only, per-kid milestone sections).
+  `/milestones` (read-only, per-kid milestone sections), `/random` (a rolled
+  quote, see below).
 - **landing page** (`GET /{$}`, `internal/web/landing.go` + `landing.html`
   template set): **quote of the day** = `store.DailyQuote(seed)` with seed =
   today's ISO date in the **host tz** (the `web.clock` var — tests pin it).
@@ -189,10 +204,21 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   count → `LIMIT 1 OFFSET n` ordered by id** — stable across reloads within a
   day, changes at midnight, never random per load. empty store → empty landing
   with an add link. the quote card links to `/quotes/{id}`; below it quick
-  links (`.landing-links` cards): tom, louis, milestones, all quotes, + add
-  quote — every page is reachable from the landing. **`/` with any query
-  params redirects (301, permanent — the list is never coming back to `/`) to
-  the same params on `/quotes`**; bare `/` (no params) is the landing.
+  links (`.landing-links` cards): tom, louis, milestones, all quotes, random
+  quote, + add quote — every page is reachable from the landing. **`/` with
+  any query params redirects (301, permanent — the list is never coming back
+  to `/`) to the same params on `/quotes`**; bare `/` (no params) is the
+  landing.
+- **random page** (`GET /random`, `internal/web/random.go` + `random.html`
+  set): `handleRandom` mirrors `handleLanding` — `store.RandomQuote()` renders
+  like the landing pick (heClass, copybtn, `data-id`, link to the quote
+  page) inside a `#random-quote` wrapper. **"another →"** is a primary button
+  with `hx-get="/random" hx-target="#random-quote" hx-swap="outerHTML"` plus
+  a muted plain `/random` link underneath (no-js re-roll on full load) — both
+  sit inside the wrapper so the swapped fragment stays re-rollable.
+  `HX-Request` → `randomfragment` only (heading stays put), full page
+  otherwise. empty store → the landing's empty state, no re-roll controls.
+  linked from the nav menu + the "random quote" landing quick card.
 - **kid pages** (`/tom`, `/louis`): `handleList(basePath, speaker)` is an
   http.HandlerFunc closure taking a base path + fixed speaker — `/quotes` is
   `handleList("/quotes", "")`, the all-quotes list (the landing lives at `/`).
@@ -218,11 +244,9 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   exact dates via `dateFmt`; `approx=1` dates render **"around march 2023"**
   (new `dateFmtMonth` func — lowercase month + year, no weekday/day).
   the text element carries `dir="auto"` like quote text. anchors `#tom` /
-  `#louis` exist and are linked from the kid pages. navbar
-  (`layout.html`) `.topbar-nav` has **tom**, **louis**, **milestones** +
-  **all quotes** (→ `/quotes`) links. "+ add quote" lives in the list page
-  head; "← all quotes" back links (quote + milestones pages) point at
-  `/quotes`.
+  `#louis` exist and are linked from the kid pages. "+ add quote" lives in
+  the list page head (and the nav menu); "← all quotes" back links (quote +
+  milestones pages) point at `/quotes`.
 - **tap-to-edit + copy button** (step 8): quote cards on the list, kid pages
   and landing carry **`data-id`** and open **`/quotes/{id}/edit`** when tapped
   — `static/app.js` has a delegated **document-level** click handler on
@@ -279,6 +303,13 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   to date/context/lines, whatsapp-style. alignment and bidi are separate:
   `dir="auto"` per element stays, so a hebrew card with an english line
   renders that line's bidi correctly while the block is right-aligned.
+  **dates stay left** (phase 3): `.quote.he .date { text-align: left }`
+  overrides the block alignment — the date heading is lowercase english
+  metadata, so it sits in the same place on every card and only the content
+  (context + lines) reads right-aligned. `.quote .date` also carries
+  `padding-right: 2rem` clearance so the heading can never run under the
+  absolutely-positioned corner copy button (harmless on milestone cards,
+  which have no copy button).
   the history/diff view (`<details class="history">`) is untouched.
   all 60 milestone source texts are english, so `/milestones` currently
   shows 0 `he` cards — the class shows up only if hebrew milestones are
@@ -351,14 +382,18 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
 
 - go unit tests for the store: crud, fts search (hebrew + english + typo),
   dedupe (incl. backfill-on-reopen, update re-hash), revisions/diff, delete
-  keeps revision.
+  keeps revision, **random quote** (real picks + lines, ≥2 distinct across 50
+  rolls, ErrNotFound on empty).
 - web tests (`internal/web/web_test.go`, httptest + in-memory store): empty
   state, list rendering incl. hebrew, create flow with inline new-speaker,
   validation error keeps input, update+delete, htmx fragment, pagination
   links, 404s, healthz, user cookie, kid-page prefilter/path-keeping,
-  milestones page, **landing** (pick deterministic via the `web.clock` pin —
-  same day same quote, ≥2 distinct picks across a fixed 365-day range; links
-  out; empty state) **and the `/?…` → 301 `/quotes?…` redirect**.
+  milestones page, **nav menu** (`TestNavMenu` — menu markup + every link
+  asserted on all six pages), **landing** (pick deterministic via the
+  `web.clock` pin — same day same quote, ≥2 distinct picks across a fixed
+  365-day range; links out; empty state) **and the `/?…` → 301 `/quotes?…`
+  redirect**, **random page** (`TestRandomPage*` — renders/rolls seeded
+  quotes ≥2 distinct, htmx fragment, empty state, re-roll button wiring).
 - api tests (`internal/web/api_test.go`): single + bulk create, dedupe skip
   incl. mixed chunk, validation + chunk atomicity, list/filters/paging/bad
   params, speakers, put/delete/404s, user resolution body→cookie→adam.

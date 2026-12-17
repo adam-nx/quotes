@@ -1,12 +1,12 @@
 # quotes — plan, phase 3
 
-phases 1 (app, import, deploy) and 2 (kid pages, milestones, landing + quote of
-the day, qa audit, tap-to-edit/copy, hebrew alignment) are done and live at
+phases 1 (app, import, deploy), 2 (kid pages, milestones, landing + quote of
+the day, qa audit, tap-to-edit/copy, hebrew alignment) and 3 (nav menu,
+/random page, date-heading alignment) are **done and live** at
 **https://quotes.adam-nx.uk/** — the durable manual is **agents.md**, history
-is in git. this file plans the next round, from adam's four asks: a proper
-navigation menu (the topbar is overcrowded), a decision on adopting a css
-framework, a random-quote page, and a fix for the date heading drifting
-between left/right.
+is in git. this file records the phase-3 plan and its outcome; one acceptance
+item remains open: the human mobile + desktop eyeball by adam + natalie (nav
+menu, random re-roll, aligned feed) — see open items.
 
 ## decisions (from clarifications, 2026-12-17)
 
@@ -183,9 +183,21 @@ complexity (modals, tables, dashboards — none on the horizon).
    go-run child binaries), temp dbs removed, 8099 free, /tmp/opencode
    clean, prod untouched + healthy throughout. mobile/desktop eyeball
    still owed from step 5 acceptance.)
-5. [ ] commit + push, redeploy in coolify, verify prod (healthz, pages,
+5. [x] commit + push, redeploy in coolify, verify prod (healthz, pages,
    db in the bind), update agents.md with the new routes/menu facts,
    tick this plan off
+   (done 2026-12-17: code commit `8b328bf` pushed to origin master; coolify
+   redeploy `eorvorajfwq8ui9ueesqpkoc` finished in ~64s on 8b328bf, healthy.
+   prod verified: `/healthz` 200, http→https 302, letsencrypt cert
+   (CN=quotes.adam-nx.uk, issuer Let's Encrypt — not the traefik default),
+   landing renders + "random quote" quick card, `/random` returns real
+   quotes (data-id'd card, he-class wiring) and "another →" re-rolls —
+   htmx fragment requests swap just the randomfragment, 3 rolls → 3
+   distinct ids; `/quotes` renders; nav `<details class="menu">` with all
+   7 links; `GET /api/quotes` valid json, total 209; db present in the bind
+   (`~/Dropbox/quotes/quotes.db`). agents.md updated with the phase-3
+   facts (nav menu, /random + RandomQuote, date-heading css, new tests).
+   remaining: the adam + natalie mobile+desktop eyeball.)
 
 ## testing / acceptance
 
@@ -209,4 +221,5 @@ complexity (modals, tables, dashboards — none on the horizon).
 
 ## open items
 
-1. none
+1. acceptance eyeball from adam + natalie (mobile + desktop): nav menu,
+   /random re-roll, the left-aligned date feed.
