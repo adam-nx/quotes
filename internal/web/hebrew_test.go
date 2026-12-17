@@ -16,8 +16,8 @@ func TestIsHebrew(t *testing.T) {
 		{"hebrew", []string{"יש לנו עוד מה להוריד?"}, true},
 		{"digits and punct are ignored", []string{"2.726kg born"}, false},
 		{"no letters at all", []string{"13:16, 2.726"}, false},
-		{"mixed majority hebrew", []string{"אני רוצה מים", "me too"}, true},
-		{"mixed majority english", []string{"say שלום please"}, false},
+		{"any hebrew wins, even one word", []string{"אני רוצה מים", "me too"}, true},
+		{"one hebrew word in english", []string{"say שלום please"}, true},
 		{"nikud is combining, not a letter", []string{"רמיקוּבּ"}, true},
 		{"empty", nil, false},
 	} {
@@ -96,7 +96,7 @@ func TestHeDir(t *testing.T) {
 		},
 	}
 	if got := heDir(mixed); got != ` dir="rtl" lang="he"` {
-		t.Errorf("heDir(mixed majority hebrew) = %q, want %q", got, ` dir="rtl" lang="he"`)
+		t.Errorf("heDir(mixed with hebrew) = %q, want %q", got, ` dir="rtl" lang="he"`)
 	}
 	mixedEN := store.Quote{
 		Date: "2025-12-15",
@@ -104,8 +104,8 @@ func TestHeDir(t *testing.T) {
 			{Speaker: "תום", Text: "say שלום please"},
 		},
 	}
-	if got := heDir(mixedEN); got != "" {
-		t.Errorf("heDir(mixed majority english) = %q, want \"\"", got)
+	if got := heDir(mixedEN); got != ` dir="rtl" lang="he"` {
+		t.Errorf("heDir(one hebrew word in an english line) = %q, want %q", got, ` dir="rtl" lang="he"`)
 	}
 	digits := store.Quote{
 		Date:  "2025-12-16",

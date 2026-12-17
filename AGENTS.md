@@ -355,13 +355,16 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
 - **bidi**: page is `lang=en dir=ltr`; every quote text/speaker/context
   element carries `dir="auto"` so hebrew and english lines render correctly.
 - **hebrew right-alignment** (`internal/web/hebrew.go`): server-side —
-  the `heClass` template func counts letters across the quote's context +
-  all line texts (speaker names excluded) and returns `" he"` when
-  **hebrew letters are the majority** (`unicode.Is(unicode.Hebrew, …)` =
-  `\p{Hebrew}`; digits/punct/space ignored, so "13:16, 2.726" → not
-  hebrew). the class lands on the card in all quote templates — `list.html`,
-  `landing.html`, `quote.html`, `random.html` — and on the milestone entry
-  in the milestones timeline:
+  the `heClass` template func scans the quote's context + all line texts
+  (speaker names excluded — they're all hebrew, so counting them would
+  flip every card) and returns `" he"` when **any hebrew letter appears
+  at all** (`unicode.Is(unicode.Hebrew, …)` = `\p{Hebrew}`;
+  digits/punct/space ignored, so "13:16, 2.726" → not hebrew). the
+  threshold is "any", not "majority" (2026-12-17, was majority): a single
+  hebrew word inside otherwise-english content still needs the rtl base
+  direction or the card renders jumbled. the class lands on the card in
+  all quote templates — `list.html`, `landing.html`, `quote.html`,
+  `random.html` — and on the milestone entry in the milestones timeline:
   `<article class="quote{{heClass .}}"{{heDir .}}>` (quote page:
   `class="quote single{{heClass .Quote}}"{{heDir .Quote}}`; both funcs
   accept store.Quote, *store.Quote and store.Milestone). css: one rule,
@@ -372,11 +375,11 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   **`heDir` adds the base direction** (plan-bidi): `text-align: right`
   alone cannot reorder inline runs, so he cards kept ltr run order and the
   speaker landed *left* of its text — the mirror image of the whatsapp
-  convention. `heDir` runs the same majority heuristic and returns
+  convention. `heDir` runs the same any-hebrew rule and returns
   ` dir="rtl" lang="he"` for he cards, `""` otherwise (`lang="he"` rides
   along for screen-reader pronunciation + font choice); it is registered
   in web.go via `template.HTMLAttr` because html/template rejects a plain
-  string in attribute position (ZgotmplZ). card-level majority beats the
+  string in attribute position (ZgotmplZ). the card-level check beats the
   spec's per-line first-strong here: **every speaker name is hebrew**
   (תום, לואי, אבא, …), so per-line `dir="auto"` would flip every line,
   english text lines included. per-element `dir="auto"` isolation is

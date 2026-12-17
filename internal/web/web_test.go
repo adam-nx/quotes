@@ -929,7 +929,7 @@ func TestLandingRedirectsOldQueryURLs(t *testing.T) {
 }
 
 // TestQuoteCardsTapAndCopy: cards on the list, kid pages and landing are tap
-// targets (data-id → app.js navigates to the edit flow) and carry the
+// targets (data-id → app.js navigates to the quote page) and carry the
 // icon-only copy button whose data-copy attribute holds the shareable plain
 // text, rendered server-side so hebrew survives verbatim. The quote page gets
 // the button but not the tap (edit/delete already live there); milestone
@@ -962,7 +962,7 @@ func TestQuoteCardsTapAndCopy(t *testing.T) {
 			t.Fatalf("GET %s = %d", path, code)
 		}
 		if !strings.Contains(body, `data-id="1"`) {
-			t.Errorf("%s card missing data-id (tap-to-edit target):\n%s", path, body)
+			t.Errorf("%s card missing data-id (tap-to-view target):\n%s", path, body)
 		}
 		if !strings.Contains(body, `aria-label="copy quote"`) {
 			t.Errorf("%s card missing the copy button:\n%s", path, body)
@@ -1016,10 +1016,10 @@ func TestToastElementOnEveryPage(t *testing.T) {
 }
 
 // TestHebrewAlignmentClasses: server-side detection — a quote is hebrew when
-// the majority of its letters (context + line texts, digits/punct/space
-// ignored) are hebrew → class "he" on the card → right-aligned css. english
-// quotes get no class; a hebrew card with an english line keeps the class
-// while dir="auto" still handles that line's bidi.
+// any letter in its content (context + line texts, digits/punct/space
+// ignored) is hebrew → class "he" on the card → right-aligned css. pure
+// english quotes get no class; a hebrew card with an english line keeps the
+// class while dir="auto" still handles that line's bidi.
 func TestHebrewAlignmentClasses(t *testing.T) {
 	st, ts := newTestServer(t)
 	// hebrew context + lines → he
@@ -1036,7 +1036,7 @@ func TestHebrewAlignmentClasses(t *testing.T) {
 		store.Line{Speaker: "לואי", Text: "אני רוצה מים"},
 		store.Line{Speaker: "תום", Text: "me too"},
 	)
-	// english context + one short hebrew word → english majority → no class
+	// english context + one short hebrew word → still he (any hebrew flips it)
 	q := store.Quote{
 		Date:    "2025-12-15",
 		Context: "(playing remicob)",
@@ -1051,7 +1051,7 @@ func TestHebrewAlignmentClasses(t *testing.T) {
 		`<article class="quote he" dir="rtl" lang="he" data-id="1">`,
 		`<article class="quote" data-id="2">`,
 		`<article class="quote he" dir="rtl" lang="he" data-id="3">`,
-		`<article class="quote" data-id="4">`,
+		`<article class="quote he" dir="rtl" lang="he" data-id="4">`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("/quotes missing %q:\n%s", want, body)
@@ -1130,7 +1130,7 @@ func TestLandingEnglishPickNoClass(t *testing.T) {
 const rerollBtn = `<button class="btn primary" type="button" hx-get="/random" hx-target="#random-quote" hx-swap="outerHTML">another →</button>`
 
 // TestRandomPageRendersAndRerolls: /random shows one of the seeded quotes
-// with the same card wiring as the landing (tap-to-edit, copy, link to the
+// with the same card wiring as the landing (tap-to-view, copy, link to the
 // quote page) plus the "another →" re-roll controls; across rolls more than
 // one quote shows up.
 func TestRandomPageRendersAndRerolls(t *testing.T) {
@@ -1160,7 +1160,7 @@ func TestRandomPageRendersAndRerolls(t *testing.T) {
 		}
 		seen[roll] = true
 		for _, want := range []string{
-			`<article class="quote single" data-id="`, // tap-to-edit
+			`<article class="quote single" data-id="`, // tap-to-view
 			`aria-label="copy quote"`,                 // copy button
 			`class="date"><a href="/quotes/`,          // link to the quote page
 			rerollBtn,
