@@ -232,11 +232,16 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   like the landing pick (heClass, copybtn, `data-id`, link to the quote
   page) inside a `#random-quote` wrapper. **"another →"** is a primary button
   with `hx-get="/random" hx-target="#random-quote" hx-swap="outerHTML"` plus
-  a muted plain `/random` link underneath (no-js re-roll on full load) — both
-  sit inside the wrapper so the swapped fragment stays re-rollable.
-  `HX-Request` → `randomfragment` only (heading stays put), full page
-  otherwise. empty store → the landing's empty state, no re-roll controls.
-  linked from the nav menu + the "random quote" landing quick card.
+  a muted plain `/random` link (no-js re-roll on full load) — **both sit in a
+  `.random-controls` div above the card** (2026-12-17, was below it): the
+  card's height varies per roll, so below-card controls landed at a
+  different height on every htmx swap. the "open this quote →" `.back` link
+  stays **below** the card — its target changes per roll, it's per-quote
+  content, not a control. everything still sits inside the wrapper so the
+  swapped fragment stays re-rollable. `HX-Request` → `randomfragment` only
+  (heading stays put), full page otherwise. empty store → the landing's
+  empty state, no re-roll controls. linked from the nav menu + the "random
+  quote" landing quick card.
 - **qa report page** (`GET /qa`, `internal/web/qa.go` + `qa.html` set):
   renders the repo's `qa-report.md` (the db-vs-sources audit) as html with
   **goldmark/gfm**, embedded via the **root package `qareport.go`** and

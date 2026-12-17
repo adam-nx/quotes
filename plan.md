@@ -258,3 +258,84 @@ no spacing around it — it visually touches the `search…` box and the
   (done 2026-12-17: `margin-bottom: 1rem` added to `.page-head` in
   style.css (commit 69c5747); agents.md note added. human eyeball on
   /quotes, /tom, /louis remains owed.)
+
+## ask (2026-12-17): random page — controls above the quote card
+
+on `/random` the re-roll controls ("another →" primary button + the no-js
+muted `/random` link) render **below** the quote card, inside the
+`#random-quote` wrapper. the card's height varies per roll (quotes range
+from one line to many lines + context), and each "another →" press htmx-swaps
+the whole wrapper (`hx-swap="outerHTML"`), so the controls land at a
+different height every roll — they move up and down under the finger.
+
+- **fix**: move the controls **above** the card in the `randomfragment`
+  template (`internal/web/templates/random.html`): the button + muted link
+  come first inside `{{with .Quote}}`, the `<article>` after. the
+  "open this quote →" `.back` link stays **below** the card — its target
+  changes per roll, it's per-quote content, not a control.
+- **keep inside the wrapper**: everything stays inside `#random-quote` —
+  the swap target must carry the fresh roll's controls or the swapped
+  fragment stops being re-rollable (the reason both sit in the fragment
+  today).
+- **empty state**: controls render only `{{with .Quote}}` — the empty
+  branch keeps just the add link, no re-roll (unchanged).
+- **spacing**: `.btn` has no margin of its own; wrap the button + link in a
+  `div.random-controls` (or add a bottom margin) so they clear the card —
+  likely `margin-bottom: 1rem`, matching `.page-head`'s spacing.
+- **tests**: the existing assertions are `strings.Contains` (the
+  `rerollBtn` const and the muted link don't change text) so they pass
+  untouched; add an order assertion — index of the button < index of
+  `class="quote` in the fragment (both the full page and the htmx
+  fragment).
+- **build order**:
+  1. [x] template: controls above the article in `randomfragment` (+ the
+     small css rule).
+     (done 2026-12-17: random.html — button + muted link wrapped in
+     `div.random-controls` moved above the `<article>`, inside `{{with
+     .Quote}}` so the empty state offers no re-roll; `.back` link stays
+     below the card, comment updated; `.random-controls { margin-bottom:
+     1rem }` added to style.css next to the landing-links section. markup
+     byte-identical, build/test/gofmt/vet green.)
+  2. [x] web test: controls precede the card; existing random tests keep
+     passing untouched.
+     (done 2026-12-17: `TestRandomPageControlsAboveCard` in web_test.go —
+     `strings.Index` of `rerollBtn` < index of `class="quote`, asserted on
+     the full page + the htmx fragment, plus the `random-controls` wrapper;
+     build/test/gofmt/vet green.)
+  3. [x] smoke: dev server on a picked high-range port, roll several quotes
+     of different lengths, confirm the button stays put; kill server +
+     remove temp db.
+      (done 2026-12-17: dev server on port 8365, pid verified via
+      /proc/<pid>/exe before killing; 4 seeded quotes of varying heights
+      (1, 4 and 7 lines + a context+hebrew one); 8 rolls of `/random` plus
+      the htmx fragment all render `random-controls` above the card with
+      "another →" + "open this quote →" present, 3 distinct quote ids
+      across rolls; style.css serves `.random-controls`; server killed by
+      exact pid, temp db + log removed, port re-checked free.)
+  4. [ ] commit/push/redeploy in coolify, update the agents.md random-page
+     section ("both sit inside the wrapper" → controls above the card).
+
+## decision record (2026-12-17): "who's adding?" persistence — cookie, done
+
+the adam/natalie picker is **already persisted, via cookie** — nothing to
+build. recorded here so it's not re-planned:
+
+- `static/app.js`: the `#user-select` change handler sets a **`user` cookie
+  (1 year, samesite=lax)** with the pick and reloads the page.
+- `internal/web/web.go` `userFromRequest`: every write path resolves the
+  acting user as **body `user` field → `user` cookie → `adam`** (web forms +
+  the api alike); unknown/missing values fall back to `adam`.
+- the picker select is pre-selected from the cookie (`TestUserCookie`
+  asserts natalie sticks + unknown values fall back).
+- **why a cookie (vs the alternatives)**:
+  - **localStorage** — the pick has to reach the *server* (it stamps
+    revisions on every write), so a js-only store would still need a
+    query param or an extra round trip; pointless when the cookie rides
+    along on every request for free.
+  - **server-side accounts/login** — the app is authless by design
+    (vpn-only boundary, fixed household users); a per-device pick is
+    exactly the right grain — two people, two phones, each remembers
+    their own.
+  - **no-js caveat** (accepted): without js the picker doesn't persist —
+    fine; without js you'd be re-picking per form post anyway.
+- verdict: **cookie is correct and shipped. no changes.**

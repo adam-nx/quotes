@@ -1218,3 +1218,41 @@ func TestRandomPageHTMXFragment(t *testing.T) {
 		}
 	}
 }
+
+// TestRandomPageControlsAboveCard: the re-roll controls render above the
+// quote card — the card's height varies per roll, so controls below it would
+// land at a different height every swap. asserted by order (index of the
+// button < index of the card start), not just presence, on both the full
+// page and the htmx fragment.
+func TestRandomPageControlsAboveCard(t *testing.T) {
+	st, ts := newTestServer(t)
+	seedQuote(t, st, "2025-12-12", store.Line{Speaker: "סבא", Text: "hello world"})
+	for _, tc := range []struct {
+		name string
+		hx   map[string]string
+	}{
+		{"full page", nil},
+		{"htmx fragment", map[string]string{"HX-Request": "true"}},
+	} {
+		code, body := getBody(t, ts, "/random", tc.hx)
+		if code != http.StatusOK {
+			t.Fatalf("%s: GET /random = %d", tc.name, code)
+		}
+		btn := strings.Index(body, rerollBtn)
+		if btn < 0 {
+			t.Errorf("%s: missing the re-roll button:\n%s", tc.name, body)
+			continue
+		}
+		card := strings.Index(body, `class="quote`)
+		if card < 0 {
+			t.Errorf("%s: missing the quote card:\n%s", tc.name, body)
+			continue
+		}
+		if btn > card {
+			t.Errorf("%s: re-roll button at %d should precede the card at %d:\n%s", tc.name, btn, card, body)
+		}
+		if !strings.Contains(body, `class="random-controls"`) {
+			t.Errorf("%s: missing the random-controls wrapper:\n%s", tc.name, body)
+		}
+	}
+}

@@ -457,6 +457,13 @@ h1 {
 	margin: 1rem 0;
 }
 
+/* random page: the re-roll controls sit above the card (its height varies
+   per roll, so below it they'd land at a different height every swap) */
+
+.random-controls {
+	margin-bottom: 1rem;
+}
+
 /* landing: quick links under the quote of the day */
 
 .landing-links {

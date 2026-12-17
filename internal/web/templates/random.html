@@ -3,11 +3,17 @@
 {{template "randomfragment" .}}
 {{end}}
 
-{{/* the htmx swap target: the card + re-roll controls, swapped whole so the
-      fresh roll keeps its wiring (tap-to-edit, copy, another →). */}}
+{{/* the htmx swap target: the re-roll controls + card, swapped whole so the
+      fresh roll keeps its wiring (tap-to-edit, copy, another →). the
+      controls sit above the card — the card's height varies per roll, so
+      below it they'd land at a different height every swap. */}}
 {{define "randomfragment"}}
 <div id="random-quote">
 	{{with .Quote}}
+	<div class="random-controls">
+		<button class="btn primary" type="button" hx-get="/random" hx-target="#random-quote" hx-swap="outerHTML">another →</button>
+		<p class="muted"><a href="/random">another →</a></p>
+	</div>
 	<article class="quote single{{heClass .}}"{{heDir .}} data-id="{{.ID}}">
 		{{template "copybtn" .}}
 		<p class="date"><a href="/quotes/{{.ID}}">{{dateFmt .Date}}</a></p>
@@ -15,8 +21,6 @@
 		{{template "lines" .Lines}}
 	</article>
 	<p class="back"><a href="/quotes/{{.ID}}">open this quote →</a></p>
-	<button class="btn primary" type="button" hx-get="/random" hx-target="#random-quote" hx-swap="outerHTML">another →</button>
-	<p class="muted"><a href="/random">another →</a></p>
 	{{else}}
 	<p class="empty">no quotes yet. <a href="/quotes/new">add the first one</a>.</p>
 	{{end}}
