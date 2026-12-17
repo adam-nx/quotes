@@ -236,6 +236,12 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   `/milestones#tom` / `#louis` in the page head (`.page-head-title` wrapper
   in style.css). htmx fragment behavior identical (`HX-Request` →
   listfragment only).
+- **page head spacing**: `.page-head` (the h1 + "+ add quote" button row,
+  rendered only by `list.html` → `/quotes`, `/tom`, `/louis`) carries
+  `margin-bottom: 1rem` — without it the button row sat flush against the
+  `.filters` form beneath it (the "+ add quote" button touched the search
+  box/filter button). quote + milestones pages don't render `.page-head`
+  and are unaffected.
 - **milestones page** (`GET /milestones`, `internal/web/milestones.go` +
   `milestones.html` set): one `<section id="…">` per kid, **tom first then
   louis** (older kid first — the handler groups `ListMilestones()` by kid
