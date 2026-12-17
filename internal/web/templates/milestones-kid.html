@@ -1,13 +1,12 @@
-{{/* milestones, timeline layout (default): a vertical line of moments from
-      the birth line onward — the age chip tells you how old they were. */}}
+{{/* milestones, one kid: a timeline of moments from the birth line onward —
+      the age chip tells you how old they were. */}}
 {{define "content"}}
 <div class="page-head">
 	<div class="page-head-title">
 		<h1>{{.Kid}}</h1>
-		<a class="muted" href="/milestones/{{.Other}}?v={{.Variant}}">{{.Other}} →</a>
+		<a class="muted" href="/milestones/{{.Other}}">{{.Other}} →</a>
 	</div>
 </div>
-{{template "msswitcher" .}}
 {{if .Entries}}
 <ol class="timeline">
 	{{range .Entries}}

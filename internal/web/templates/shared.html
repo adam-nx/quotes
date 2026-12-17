@@ -19,17 +19,6 @@
 </div>
 {{end}}
 
-{{/* milestones layout switcher — every kid page renders it so the three
-      designs can be compared live via ?v= (the chooser + cross-links carry
-      the current v so navigation keeps the chosen layout). */}}
-{{define "msswitcher"}}
-<nav class="ms-switcher" aria-label="layout">
-	{{range .Variants}}
-	<a{{if eq .Name $.Variant}} class="on" aria-current="page"{{end}} href="/milestones/{{$.Kid}}?v={{.Name}}">{{.Label}}</a>
-	{{end}}
-</nav>
-{{end}}
-
 {{/* icon-only copy button: data-copy carries the shareable plain text
      (plainFmt of the quote) so the js clipboard code never has to
      reconstruct formatting. */}}

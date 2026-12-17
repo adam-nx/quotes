@@ -168,7 +168,7 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   `"GET /quotes/{id}"`, …) in `internal/web`; `cmd/quotes/main.go` just wires
   store + web.
 - templates parsed once at startup from `go:embed`
-  (`internal/web/templates/{layout,shared,list,quote,form,milestones,milestones-timeline,milestones-cards,milestones-journal,landing,random}.html`),
+  (`internal/web/templates/{layout,shared,list,quote,form,milestones,milestones-kid,landing,random}.html`),
   one set per page + `shared.html` partials (`lines`, `linerow`).
 - htmx patterns: pager links `hx-get="/quotes?page=N" hx-target="#quotes-list"
   hx-swap="outerHTML show:#quotes-list:top" hx-push-url="true"`; filter form `hx-get` +
@@ -278,32 +278,26 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
 - **milestones pages** (`internal/web/milestones.go`): **split per kid**
   (2026-12-17, was one page with two sections). `GET /milestones` is a
   **chooser** — one card per kid (name, "born …" line, count + age today)
-  linking to that kid's page, the card links carrying the current `?v=`.
-  `GET /milestones/{kid}` (tom/louis; anything else 404s) is the real
-  page: chronological ascending from the birth line, every entry with an
-  **age chip** — "newborn" (<2w), "3w", "7m", "2y", "2y 4m" — computed by
-  `ageAt` from the **`kidBirth` constants** (tom 2019-04-23, louis
-  2022-06-24 — not derived from the earliest row, so the chips survive
-  edits), "~" prefix on approx dates. **three layout variants** switch
-  live via **`?v=`** (review phase — adam picks one, the rest + the
-  `msswitcher` partial in `shared.html` then get removed): `timeline`
-  (default; vertical line + dots, filled birth dot + bold birth line,
-  `milestones-timeline.html`), `cards` (grid, big age numbers, tinted
-  birth card, `milestones-cards.html`), `journal` (big year headings +
-  compact dated rows, `milestones-journal.html`). one template **set**
-  per variant (`milestones-<variant>` in web.go); `?v=` is validated
-  against `milestoneVariants` and **unknown values fall back to
-  timeline** (no 404). the switcher, kid cross-links and chooser links
-  all carry the current v. exact dates via `dateFmt`; `approx=1` dates
-  render **"around march 2023"** (`dateFmtMonth`); the journal rows use
-  the compact `dateFmtShort` ("23 apr") + `dateFmtMY` ("~ mar 2023").
-  text elements carry `dir="auto"`; hebrew entries get `heClass` +
-  `heDir` **on the item** (`li`/`article`/`.jr-row`) with css keeping
-  dates left (`.tl-item.he`, `.ms-card.he`, `.jr-row.he` rules; the
-  journal date column is floated left so the rtl base direction can't
-  move it). kid quote pages (/tom, /louis) link "milestones →" to their
-  own milestones page; back links: kid pages "← milestones · all
-  quotes", the chooser "← all quotes".
+  linking to that kid's page. `GET /milestones/{kid}` (tom/louis; anything
+  else 404s) is the real page: chronological ascending from the birth
+  line, every entry with an **age chip** — "newborn" (<2w), "3w", "7m",
+  "2y", "2y 4m" — computed by `ageAt` from the **`kidBirth` constants**
+  (tom 2019-04-23, louis 2022-06-24 — not derived from the earliest row,
+  so the chips survive edits), "~" prefix on approx dates. **one layout:
+  timeline** (`milestones-kid.html` set) — a vertical line of moments
+  with filled birth dot + bold birth line. a cards + a journal variant
+  existed for a review phase (switchable via `?v=`); timeline won and
+  the others + the switcher were removed — a leftover `?v=` on old links
+  is simply ignored now. the connecting line is **drawn per item**
+  (`.tl-item::after`, from its dot down to the next item's dot, hidden
+  on `:last-child`) — a single line on the whole `<ol>` would run past
+  the final milestone. exact dates via `dateFmt`; `approx=1` dates
+  render **"around march 2023"** (`dateFmtMonth`). text elements carry
+  `dir="auto"`; hebrew entries get `heClass` + `heDir` **on the `li`**
+  with css keeping dates left (`.tl-item.he` rules). kid quote pages
+  (/tom, /louis) link "milestones →" to their own milestones page; back
+  links: kid pages "← milestones · all quotes", the chooser "← all
+  quotes".
 - **tap-to-edit + copy button** (step 8): quote cards on the list, kid pages
   and landing carry **`data-id`** and open **`/quotes/{id}/edit`** when tapped
   — `static/app.js` has a delegated **document-level** click handler on
@@ -354,7 +348,7 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   `\p{Hebrew}`; digits/punct/space ignored, so "13:16, 2.726" → not
   hebrew). the class lands on the card in all quote templates — `list.html`,
   `landing.html`, `quote.html`, `random.html` — and on the milestone entry
-  in all three milestone layouts:
+  in the milestones timeline:
   `<article class="quote{{heClass .}}"{{heDir .}}>` (quote page:
   `class="quote single{{heClass .Quote}}"{{heDir .Quote}}`; both funcs
   accept store.Quote, *store.Quote and store.Milestone). css: one rule,
@@ -461,7 +455,7 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
   state, list rendering incl. hebrew, create flow with inline new-speaker,
   validation error keeps input, update+delete, htmx fragment, pagination
   links, 404s, healthz, user cookie, kid-page prefilter/path-keeping,
-  milestones chooser + per-kid pages (layouts, age chips, he handling, 404s), **nav menu** (`TestNavMenu` — menu markup + every link
+  milestones chooser + per-kid pages (timeline, age chips, he handling, 404s), **nav menu** (`TestNavMenu` — menu markup + every link
   asserted on all six pages), **landing** (pick deterministic via the
   `web.clock` pin — same day same quote, ≥2 distinct picks across a fixed
   365-day range; links out; empty state) **and the `/?…` → 301 `/quotes?…`

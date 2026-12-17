@@ -479,8 +479,8 @@ func TestMilestonesChooserPage(t *testing.T) {
 	}
 	for _, want := range []string{
 		// one card per kid, tom first (the older kid), ages as of today
-		`<a class="kid-card" href="/milestones/tom?v=timeline">`,
-		`<a class="kid-card" href="/milestones/louis?v=timeline">`,
+		`<a class="kid-card" href="/milestones/tom">`,
+		`<a class="kid-card" href="/milestones/louis">`,
 		"born tuesday 23rd april 2019",
 		"born friday 24th june 2022",
 		"2 milestones · age 7y 7m",
@@ -490,17 +490,12 @@ func TestMilestonesChooserPage(t *testing.T) {
 			t.Errorf("milestones chooser missing %q:\n%s", want, body)
 		}
 	}
-	if strings.Index(body, "tom?v=") > strings.Index(body, "louis?v=") {
+	if strings.Index(body, `href="/milestones/tom"`) > strings.Index(body, `href="/milestones/louis"`) {
 		t.Errorf("tom card should come before louis:\n%s", body)
 	}
 	// the chooser lists kids, not entries — those live on the kid pages
 	if strings.Contains(body, "first word") {
 		t.Errorf("chooser should not render entries:\n%s", body)
-	}
-	// the current layout rides along in the card links
-	_, body2 := getBody(t, ts, "/milestones?v=cards", nil)
-	if !strings.Contains(body2, `href="/milestones/tom?v=cards"`) {
-		t.Errorf("chooser should carry ?v=cards through to the kid cards:\n%s", body2)
 	}
 }
 
@@ -527,9 +522,9 @@ func TestMilestonesKidPages(t *testing.T) {
 	}
 	for _, want := range []string{
 		"<h1>tom</h1>",
-		// cross-link to the other kid, layout kept
-		`<a class="muted" href="/milestones/louis?v=timeline">louis →</a>`,
-		// default layout is the timeline, birth line first
+		// cross-link to the other kid
+		`<a class="muted" href="/milestones/louis">louis →</a>`,
+		// the timeline layout, birth line first
 		`<ol class="timeline">`,
 		`<li class="tl-item birth">`,
 		"tuesday 23rd april 2019",
@@ -545,6 +540,15 @@ func TestMilestonesKidPages(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("/milestones/tom missing %q:\n%s", want, body)
 		}
+	}
+	// the review-phase layout switcher is gone, and a leftover ?v= from an
+	// old link is simply ignored — there is only one layout now
+	if strings.Contains(body, "ms-switcher") {
+		t.Errorf("the layout switcher should be gone:\n%s", body)
+	}
+	_, body2 := getBody(t, ts, "/milestones/tom?v=cards", nil)
+	if !strings.Contains(body2, `<ol class="timeline">`) || strings.Contains(body2, "ms-switcher") {
+		t.Errorf("leftover ?v= should be ignored:\n%s", body2)
 	}
 	for _, banned := range []string{"climbs everything", "born at 13:16"} {
 		if strings.Contains(body, banned) {
@@ -579,56 +583,6 @@ func TestMilestonesKidPages(t *testing.T) {
 	}
 }
 
-// TestMilestonesVariants: the kid pages have three layouts switchable via
-// ?v= — timeline (default), cards, journal — with a switcher on every
-// variant, and unknown values falling back to the default.
-func TestMilestonesVariants(t *testing.T) {
-	st, ts := newTestServer(t)
-	seed := func(kid, date string, approx bool, text string) {
-		t.Helper()
-		if _, err := st.CreateMilestone(kid, date, approx, text); err != nil {
-			t.Fatalf("create milestone %s %s: %v", kid, date, err)
-		}
-	}
-	seed("tom", "2019-04-23", false, "born 6:14, 3.042kg")
-	seed("tom", "2021-02-02", false, "first word")
-
-	for _, v := range []string{"", "?v=timeline", "?v=bogus"} {
-		_, body := getBody(t, ts, "/milestones/tom"+v, nil)
-		if !strings.Contains(body, `<ol class="timeline">`) {
-			t.Errorf("%s should render the timeline layout:\n%s", v, body)
-		}
-		if !strings.Contains(body, `<a class="on" aria-current="page" href="/milestones/tom?v=timeline">timeline</a>`) {
-			t.Errorf("%s should mark timeline active in the switcher:\n%s", v, body)
-		}
-	}
-
-	_, body := getBody(t, ts, "/milestones/tom?v=cards", nil)
-	for _, want := range []string{
-		`<div class="ms-grid">`,
-		`<article class="ms-card birth">`,
-		`<p class="ms-age" dir="ltr">newborn</p>`,
-		`<a class="on" aria-current="page" href="/milestones/tom?v=cards">cards</a>`,
-	} {
-		if !strings.Contains(body, want) {
-			t.Errorf("cards layout missing %q:\n%s", want, body)
-		}
-	}
-
-	_, body = getBody(t, ts, "/milestones/tom?v=journal", nil)
-	for _, want := range []string{
-		`<h2 class="jr-heading">2019</h2>`,
-		`<h2 class="jr-heading">2021</h2>`,
-		`<span class="jr-date">23 apr</span>`,
-		`<span class="jr-date">2 feb</span>`,
-		`<a class="on" aria-current="page" href="/milestones/tom?v=journal">journal</a>`,
-	} {
-		if !strings.Contains(body, want) {
-			t.Errorf("journal layout missing %q:\n%s", want, body)
-		}
-	}
-}
-
 func TestMilestonesPageEmptyState(t *testing.T) {
 	_, ts := newTestServer(t)
 	code, body := getBody(t, ts, "/milestones/tom", nil)
@@ -643,7 +597,7 @@ func TestMilestonesPageEmptyState(t *testing.T) {
 	if !strings.Contains(body, "0 milestones") {
 		t.Errorf("chooser should show zero counts:\n%s", body)
 	}
-	if !strings.Contains(body, `href="/milestones/tom?v=timeline"`) {
+	if !strings.Contains(body, `href="/milestones/tom"`) {
 		t.Errorf("chooser should still link both kids:\n%s", body)
 	}
 }
@@ -1119,7 +1073,7 @@ func TestHebrewAlignmentClasses(t *testing.T) {
 }
 
 // TestMilestonesHebrewAlignment: hebrew milestone text → he class + rtl
-// base direction on the entry in every layout, english text → plain entry.
+// base direction on the timeline entry, english text → plain entry.
 // Digits don't count (birth lines are mostly numbers).
 func TestMilestonesHebrewAlignment(t *testing.T) {
 	st, ts := newTestServer(t)
@@ -1132,7 +1086,7 @@ func TestMilestonesHebrewAlignment(t *testing.T) {
 	seed("tom", "2021-02-02", false, "first word")
 	seed("louis", "2022-06-24", false, "נולד ב-13:16, 2.726kg")
 
-	// timeline (default): hebrew entry carries he + dir, english stays plain
+	// hebrew entry carries he + dir, english stays plain
 	_, body := getBody(t, ts, "/milestones/louis", nil)
 	if !strings.Contains(body, `<li class="tl-item birth he" dir="rtl" lang="he">`) {
 		t.Errorf("hebrew milestone should carry the he class + rtl dir:\n%s", body)
@@ -1140,16 +1094,6 @@ func TestMilestonesHebrewAlignment(t *testing.T) {
 	_, body = getBody(t, ts, "/milestones/tom", nil)
 	if strings.Count(body, `dir="rtl"`) != 0 || strings.Count(body, `class="he`) != 0 {
 		t.Errorf("english milestone should stay plain:\n%s", body)
-	}
-
-	// cards + journal layouts carry the same he handling
-	_, body = getBody(t, ts, "/milestones/louis?v=cards", nil)
-	if !strings.Contains(body, `<article class="ms-card birth he" dir="rtl" lang="he">`) {
-		t.Errorf("cards layout should carry the he class + rtl dir:\n%s", body)
-	}
-	_, body = getBody(t, ts, "/milestones/louis?v=journal", nil)
-	if !strings.Contains(body, `<div class="jr-row he" dir="rtl" lang="he">`) {
-		t.Errorf("journal layout should carry the he class + rtl dir:\n%s", body)
 	}
 }
 

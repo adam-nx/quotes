@@ -2,7 +2,7 @@
 <h1>milestones</h1>
 <nav class="kid-cards">
 	{{range .Kids}}
-	<a class="kid-card" href="/milestones/{{.Kid}}?v={{$.Variant}}">
+	<a class="kid-card" href="/milestones/{{.Kid}}">
 		<h2>{{.Kid}}</h2>
 		<p class="born">born {{.Born}}</p>
 		<p class="count">{{if eq .Count 1}}1 milestone{{else}}{{.Count}} milestones{{end}} · age {{.Age}}</p>
