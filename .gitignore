@@ -1,0 +1,5 @@
+# local dev artifacts
+quotes.db
+quotes.db-*
+/data/
+*.log

@@ -1,0 +1,271 @@
+package store
+
+import (
+	"errors"
+	"testing"
+)
+
+// exampleQuote is the sample quote from prompt.md.
+func exampleQuote() Quote {
+	return Quote{
+		Date:    "2025-12-12",
+		Context: "(משחקים רמיקוב)",
+		Lines: []Line{
+			{0, "סבא", "יש לנו עוד מה להוריד?"},
+			{0, "לואי", "לא"},
+			{0, "סבא", "אז תגיד לתום שתורו."},
+			{0, "לואי", "תורו תום!"},
+		},
+	}
+}
+
+func openTestStore(t *testing.T) *Store {
+	t.Helper()
+	st, err := Open(":memory:")
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	t.Cleanup(func() { st.Close() })
+	return st
+}
+
+func TestOpenSeedsSpeakers(t *testing.T) {
+	st := openTestStore(t)
+	speakers, err := st.ListSpeakers()
+	if err != nil {
+		t.Fatalf("list speakers: %v", err)
+	}
+	if len(speakers) != len(SeedSpeakers) {
+		t.Fatalf("expected %d seeded speakers, got %d", len(SeedSpeakers), len(speakers))
+	}
+	// users are a fixed list, not a table
+	if len(Users) != 2 {
+		t.Errorf("expected 2 fixed users, got %v", Users)
+	}
+}
+
+func TestCreateGetQuote(t *testing.T) {
+	st := openTestStore(t)
+	in := exampleQuote()
+	if err := st.CreateQuote(&in, "adam"); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if in.ID == 0 {
+		t.Fatal("create did not set the id")
+	}
+
+	got, err := st.GetQuote(in.ID)
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	if got.Date != in.Date || got.Context != in.Context {
+		t.Errorf("date/context mismatch: got %+v", got)
+	}
+	if len(got.Lines) != len(in.Lines) {
+		t.Fatalf("expected %d lines, got %d", len(in.Lines), len(got.Lines))
+	}
+	for i, l := range got.Lines {
+		if l.Position != i {
+			t.Errorf("line %d: position = %d, want %d", i, l.Position, i)
+		}
+		if l.Speaker != in.Lines[i].Speaker || l.Text != in.Lines[i].Text {
+			t.Errorf("line %d mismatch: got %+v", i, l)
+		}
+	}
+}
+
+func TestCreateQuoteAutoCreatesSpeaker(t *testing.T) {
+	st := openTestStore(t)
+	in := Quote{
+		Date:  "2025-12-13",
+		Lines: []Line{{0, "דוד איתמר", "בוא נבנה מגדל"}},
+	}
+	if err := st.CreateQuote(&in, "natalie"); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	speakers, err := st.ListSpeakers()
+	if err != nil {
+		t.Fatalf("list speakers: %v", err)
+	}
+	var found bool
+	for _, sp := range speakers {
+		if sp.Name == "דוד איתמר" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("unknown speaker was not auto-created: %v", speakers)
+	}
+}
+
+func TestCreateQuoteValidation(t *testing.T) {
+	st := openTestStore(t)
+	noDate := exampleQuote()
+	noDate.Date = ""
+	if err := st.CreateQuote(&noDate, "adam"); err == nil {
+		t.Error("expected error for missing date")
+	}
+	badDate := exampleQuote()
+	badDate.Date = "12-12-2025"
+	if err := st.CreateQuote(&badDate, "adam"); err == nil {
+		t.Error("expected error for non-iso date")
+	}
+	noLines := Quote{Date: "2025-12-12"}
+	if err := st.CreateQuote(&noLines, "adam"); err == nil {
+		t.Error("expected error for quote with no lines")
+	}
+	emptyText := exampleQuote()
+	emptyText.Lines[1].Text = "   "
+	if err := st.CreateQuote(&emptyText, "adam"); err == nil {
+		t.Error("expected error for empty line text")
+	}
+}
+
+func TestListQuotesNewestFirst(t *testing.T) {
+	st := openTestStore(t)
+	dates := []string{"2025-01-01", "2025-12-12", "2025-06-15"}
+	for _, d := range dates {
+		q := exampleQuote()
+		q.Date = d
+		if err := st.CreateQuote(&q, "adam"); err != nil {
+			t.Fatalf("create %s: %v", d, err)
+		}
+	}
+	got, err := st.ListQuotes(2, 0)
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("expected 2 quotes, got %d", len(got))
+	}
+	if got[0].Date != "2025-12-12" || got[1].Date != "2025-06-15" {
+		t.Errorf("newest first order broken: %v then %v", got[0].Date, got[1].Date)
+	}
+	if len(got[0].Lines) != 4 {
+		t.Errorf("lines not loaded for %v: %+v", got[0].Date, got[0].Lines)
+	}
+
+	got, err = st.ListQuotes(2, 2)
+	if err != nil {
+		t.Fatalf("list page 2: %v", err)
+	}
+	if len(got) != 1 || got[0].Date != "2025-01-01" {
+		t.Errorf("page 2 wrong: %+v", got)
+	}
+
+	n, err := st.CountQuotes()
+	if err != nil || n != 3 {
+		t.Errorf("count = %d, err = %v; want 3", n, err)
+	}
+}
+
+func TestUpdateQuote(t *testing.T) {
+	st := openTestStore(t)
+	in := exampleQuote()
+	if err := st.CreateQuote(&in, "adam"); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	in.Context = ""
+	in.Lines = in.Lines[:2]
+	in.Lines[1].Text = "כן"
+	if err := st.UpdateQuote(&in, "natalie"); err != nil {
+		t.Fatalf("update: %v", err)
+	}
+
+	got, err := st.GetQuote(in.ID)
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	if got.Context != "" || len(got.Lines) != 2 || got.Lines[1].Text != "כן" {
+		t.Errorf("update not persisted: %+v", got)
+	}
+}
+
+func TestUpdateQuoteNotFound(t *testing.T) {
+	st := openTestStore(t)
+	in := exampleQuote()
+	in.ID = 999
+	if err := st.UpdateQuote(&in, "adam"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("expected ErrNotFound, got %v", err)
+	}
+}
+
+func TestDeleteQuoteKeepsRevision(t *testing.T) {
+	st := openTestStore(t)
+	in := exampleQuote()
+	if err := st.CreateQuote(&in, "adam"); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if err := st.UpdateQuote(&in, "natalie"); err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	if err := st.DeleteQuote(in.ID, "natalie"); err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+
+	if _, err := st.GetQuote(in.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("expected ErrNotFound after delete, got %v", err)
+	}
+	n, err := st.CountQuotes()
+	if err != nil || n != 0 {
+		t.Errorf("count after delete = %d, err = %v; want 0", n, err)
+	}
+
+	// create + update + delete revisions must all survive the delete
+	rows, err := st.db.Query(
+		`SELECT kind, user, before_json IS NOT NULL, after_json IS NOT NULL
+		 FROM revisions WHERE quote_id = ? ORDER BY id`, in.ID)
+	if err != nil {
+		t.Fatalf("revisions query: %v", err)
+	}
+	defer rows.Close()
+	type rev struct {
+		kind       string
+		user       string
+		hasBefore  bool
+		hasAfter   bool
+	}
+	var got []rev
+	for rows.Next() {
+		var r rev
+		if err := rows.Scan(&r.kind, &r.user, &r.hasBefore, &r.hasAfter); err != nil {
+			t.Fatalf("scan: %v", err)
+		}
+		got = append(got, r)
+	}
+	if len(got) != 3 {
+		t.Fatalf("expected 3 revisions, got %d", len(got))
+	}
+	want := []rev{{"create", "adam", false, true}, {"update", "natalie", true, true}, {"delete", "natalie", true, false}}
+	for i, w := range want {
+		if got[i] != w {
+			t.Errorf("revision %d = %+v, want %+v", i, got[i], w)
+		}
+	}
+}
+
+func TestDeleteQuoteNotFound(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.DeleteQuote(999, "adam"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("expected ErrNotFound, got %v", err)
+	}
+}
+
+func TestGetOrCreateSpeakerIdempotent(t *testing.T) {
+	st := openTestStore(t)
+	a, err := st.GetOrCreateSpeaker("לואי")
+	if err != nil {
+		t.Fatalf("get or create: %v", err)
+	}
+	b, err := st.GetOrCreateSpeaker("לואי")
+	if err != nil {
+		t.Fatalf("get or create again: %v", err)
+	}
+	if a.ID != b.ID {
+		t.Errorf("same name returned different ids: %d vs %d", a.ID, b.ID)
+	}
+	if _, err := st.GetOrCreateSpeaker("   "); err == nil {
+		t.Error("expected error for empty speaker name")
+	}
+}
