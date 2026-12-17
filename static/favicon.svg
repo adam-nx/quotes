@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-	<!-- warm card background -->
-	<rect width="64" height="64" rx="14" fill="#fffdf8"/>
-	<!-- speech bubble -->
-	<path d="M32 13.5c-11 0-19.5 7.4-19.5 16.5 0 5.1 2.8 9.6 7.2 12.5-.3 2.5-1.4 4.7-3.4 6.4 3.9-.4 7.3-2 9.6-4.3 1.9.5 3.9.9 6.1.9 11 0 19.5-7.4 19.5-16.5S43 13.5 32 13.5z" fill="#c2603e"/>
-	<!-- left quote comma -->
-	<path d="M27.5 22c-3 0-5.5 2.4-5.5 5.4s2.5 5.4 5.5 5.4c.6 0 1.2-.1 1.7-.3-.7 2.7-2.6 4.9-5.2 5.8l1.9 3.2c4.8-1.9 7.6-6.1 7.6-11.6 0-4.4-2.5-7.9-6-7.9z" fill="#fffdf8"/>
-	<!-- right quote comma -->
-	<path d="M39.5 22c-3 0-5.5 2.4-5.5 5.4s2.5 5.4 5.5 5.4c.6 0 1.2-.1 1.7-.3-.7 2.7-2.6 4.9-5.2 5.8l1.9 3.2c4.8-1.9 7.6-6.1 7.6-11.6 0-4.4-2.5-7.9-6-7.9z" fill="#fffdf8"/>
+	<!-- terracotta rounded tile, cream speech-bubble line glyph — matches the
+	     landing app's icon family (adam-nx.uk home.svg formula, quotes accent) -->
+	<rect width="64" height="64" rx="18" fill="#c2603e"/>
+	<g fill="none" stroke="#fffdf8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+		<rect x="12" y="16" width="40" height="26" rx="5"/>
+		<path d="M25 42v7l7-7"/>
+		<path d="M19 24h26M19 32h15"/>
+	</g>
 </svg>

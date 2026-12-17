@@ -690,8 +690,9 @@ func TestTopbarAddQuoteOnEveryPage(t *testing.T) {
 	}
 }
 
-// faviconLink: the layout's icon link — a hand-rolled svg (palette-matched
-// speech bubble) served from the embedded static fs, no /favicon.ico needed.
+// faviconLink: the layout's icon link — a hand-rolled svg (terracotta tile,
+// cream speech-bubble line glyph, the landing app's icon family) served from
+// the embedded static fs, no /favicon.ico needed.
 const faviconLink = `<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">`
 
 // TestFavicon: the icon link renders from the layout on every page, and the

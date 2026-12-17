@@ -459,10 +459,15 @@ milestones(id, kid -- CHECK 'tom'|'louis', date -- ISO yyyy-mm-dd
 - static assets live under `/static/…` (`/static/htmx.min.js`,
   `/static/style.css`, `/static/app.js`, `/static/favicon.svg`) — easy to
   curl the bare filenames by mistake and get a 404.
-- **favicon** (2026-12-17): hand-rolled `static/favicon.svg` — rounded
-  square in the card cream `#fffdf8`, terracotta (`#c2603e`) speech bubble
-  with a whatsapp-style tail, two bold cream quote commas inside. served by
-  the plain static file server (no route, no `.ico` — the layout's
+- **favicon** (2026-12-17, v2 same day): hand-rolled `static/favicon.svg` —
+  **terracotta (`#c2603e`) rounded tile (rx 18) with a cream (`#fffdf8`)
+  speech-bubble line glyph** (outlined bubble + tail + two text lines,
+  stroke-width 4, round caps). matches the **landing app's icon family**
+  (https://adam-nx.uk/ — its `home.svg` formula is a filled rounded tile +
+  stroke glyph, and its `quotes.svg` accent is the same terracotta). v1 was
+  a filled bubble + quote commas on a cream tile; adam picked the tile
+  variant from an options page. served by the plain static file server (no
+  route, no `.ico` — the layout's
   `<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">`
   points browsers at it on every page). it rides the `static` dir into the
   docker build (already in the COPY list) and the embed list in
