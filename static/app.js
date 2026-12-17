@@ -15,6 +15,17 @@
 		});
 	}
 
+	// nav menu: clicking anywhere outside an open <details class="menu">
+	// closes it. delegated on the document; navigation itself is a full
+	// load so the menu self-closes anyway — this is polish for taps on
+	// the page background.
+	document.addEventListener('click', function (e) {
+		var open = document.querySelector('details.menu[open]');
+		if (!open) return;
+		if (e.target.closest('details.menu')) return;
+		open.removeAttribute('open');
+	});
+
 	// tap a quote card → edit it. delegated on the document so htmx-swapped
 	// list fragments get it too. cards carry data-id (list, kid pages,
 	// landing — the quote page is not a tap target, it has edit/delete).

@@ -1,0 +1,24 @@
+{{define "content"}}
+<h1>random quote</h1>
+{{template "randomfragment" .}}
+{{end}}
+
+{{/* the htmx swap target: the card + re-roll controls, swapped whole so the
+      fresh roll keeps its wiring (tap-to-edit, copy, another →). */}}
+{{define "randomfragment"}}
+<div id="random-quote">
+	{{with .Quote}}
+	<article class="quote single{{heClass .}}" data-id="{{.ID}}">
+		{{template "copybtn" .}}
+		<p class="date"><a href="/quotes/{{.ID}}">{{dateFmt .Date}}</a></p>
+		{{with .Context}}<p class="context" dir="auto">{{.}}</p>{{end}}
+		{{template "lines" .Lines}}
+	</article>
+	<p class="back"><a href="/quotes/{{.ID}}">open this quote →</a></p>
+	<button class="btn primary" type="button" hx-get="/random" hx-target="#random-quote" hx-swap="outerHTML">another →</button>
+	<p class="muted"><a href="/random">another →</a></p>
+	{{else}}
+	<p class="empty">no quotes yet. <a href="/quotes/new">add the first one</a>.</p>
+	{{end}}
+</div>
+{{end}}

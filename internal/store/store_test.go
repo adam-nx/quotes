@@ -365,6 +365,43 @@ func TestDailyQuote(t *testing.T) {
 	}
 }
 
+func TestRandomQuote(t *testing.T) {
+	st := openTestStore(t)
+	// empty store: no pick, not a panic
+	if _, err := st.RandomQuote(); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("empty store: expected ErrNotFound, got %v", err)
+	}
+
+	dates := []string{"2025-01-01", "2025-06-15", "2025-12-12"}
+	for _, d := range dates {
+		q := exampleQuote()
+		q.Date = d
+		if err := st.CreateQuote(&q, "adam"); err != nil {
+			t.Fatalf("create %s: %v", d, err)
+		}
+	}
+
+	// every pick is a real quote with its lines loaded, and the picks
+	// differ across calls (crypto/rand over 3 quotes — 50 rolls)
+	seen := map[int64]bool{}
+	for i := 0; i < 50; i++ {
+		q, err := st.RandomQuote()
+		if err != nil {
+			t.Fatalf("random quote: %v", err)
+		}
+		if q.Date != dates[0] && q.Date != dates[1] && q.Date != dates[2] {
+			t.Fatalf("pick %s not one of the quotes", q.Date)
+		}
+		if len(q.Lines) != 4 {
+			t.Fatalf("random quote lines not loaded: %+v", q.Lines)
+		}
+		seen[q.ID] = true
+	}
+	if len(seen) < 2 {
+		t.Errorf("picks should differ across calls, saw %v", seen)
+	}
+}
+
 func TestGetOrCreateSpeakerIdempotent(t *testing.T) {
 	st := openTestStore(t)
 	a, err := st.GetOrCreateSpeaker("לואי")

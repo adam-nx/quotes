@@ -38,7 +38,6 @@ body {
 .topbar {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
 	gap: 1rem;
 	padding: 0.7rem 1rem;
 	border-bottom: 1px solid var(--border);
@@ -52,23 +51,80 @@ body {
 	color: var(--accent);
 }
 
-.topbar-nav {
-	display: flex;
-	gap: 0.9rem;
+/* nav menu — one <details> on every viewport size; the topbar stays
+   in-flow/not sticky (the pager show:#quotes-list:top htmx swap
+   modifier depends on it). */
+.menu {
+	position: relative; /* the dropdown panel anchors to the summary */
 }
 
-.topbar-nav a {
+.menu summary {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.15rem 0.35rem;
+	border: none;
+	background: none;
+	color: var(--ink);
+	font-size: 1.1rem;
+	line-height: 1;
+	cursor: pointer;
+	border-radius: 6px;
+	list-style: none; /* marker off */
+}
+
+.menu summary::-webkit-details-marker {
+	display: none; /* safari still draws one without this */
+}
+
+.menu summary:hover {
+	color: var(--accent);
+}
+
+.menu-links {
+	position: absolute;
+	top: calc(100% + 0.35rem);
+	left: 0;
+	min-width: 11rem;
+	display: flex;
+	flex-direction: column;
+	padding: 0.4rem;
+	background: var(--card);
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	box-shadow: 0 4px 16px rgba(60, 50, 40, 0.12);
+	z-index: 20; /* above cards, below nothing else that floats */
+}
+
+.menu-links a {
+	padding: 0.35rem 0.6rem;
 	font-size: 0.95rem;
 	text-decoration: none;
+	border-radius: 6px;
 }
 
-.topbar-nav a:hover {
+.menu-links a:hover {
 	text-decoration: underline;
+}
+
+/* visually-hidden label text (the ☰ glyph carries the affordance,
+   the word "menu" is there for screen readers) */
+.vh {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	border: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 
 .user-picker {
 	font-size: 0.9rem;
 	color: var(--muted);
+	margin-left: auto; /* brand + menu left, picker right */
 }
 
 a {
@@ -122,10 +178,20 @@ h1 {
 	text-align: right;
 }
 
+/* the date heading is lowercase english metadata, not quote content —
+   it stays left-aligned on every card so dates line up down the feed. */
+.quote.he .date {
+	text-align: left;
+}
+
 .quote .date {
 	margin: 0 0 0.35rem;
 	font-weight: 600;
 	font-size: 0.95rem;
+	/* clearance for the corner copy glyph (absolutely positioned) so the
+	   heading can never run underneath it; harmless on milestone cards,
+	   which have no copy button. */
+	padding-right: 2rem;
 }
 
 .quote .date a {

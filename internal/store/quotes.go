@@ -1,10 +1,12 @@
 package store
 
 import (
+	"crypto/rand"
 	"database/sql"
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"math/big"
 	"strings"
 	"time"
 )
@@ -235,6 +237,32 @@ func (s *Store) DailyQuote(seed string) (Quote, error) {
 	if err := s.db.QueryRow(
 		`SELECT id FROM quotes ORDER BY id LIMIT 1 OFFSET ?`,
 		h.Sum64()%uint64(count),
+	).Scan(&id); err != nil {
+		return Quote{}, err
+	}
+	return getQuoteTx(s.db, id)
+}
+
+// RandomQuote returns a uniformly random quote: a crypto/rand index over the
+// total quote count, resolved exactly like DailyQuote — quotes ordered by id,
+// one at the rolled offset (ids have gaps after deletes, so never id = n+1).
+// ErrNotFound when there are no quotes.
+func (s *Store) RandomQuote() (Quote, error) {
+	var count int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM quotes`).Scan(&count); err != nil {
+		return Quote{}, err
+	}
+	if count == 0 {
+		return Quote{}, ErrNotFound
+	}
+	n, err := rand.Int(rand.Reader, big.NewInt(int64(count)))
+	if err != nil {
+		return Quote{}, err
+	}
+	var id int64
+	if err := s.db.QueryRow(
+		`SELECT id FROM quotes ORDER BY id LIMIT 1 OFFSET ?`,
+		n.Int64(),
 	).Scan(&id); err != nil {
 		return Quote{}, err
 	}

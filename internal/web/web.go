@@ -43,6 +43,7 @@ func New(st *store.Store) (*Server, error) {
 		"form":       {"templates/layout.html", "templates/shared.html", "templates/form.html"},
 		"milestones": {"templates/layout.html", "templates/shared.html", "templates/milestones.html"},
 		"landing":    {"templates/layout.html", "templates/shared.html", "templates/landing.html"},
+		"random":     {"templates/layout.html", "templates/shared.html", "templates/random.html"},
 	}
 	tmpl := make(map[string]*template.Template, len(sets))
 	for name, files := range sets {
@@ -75,6 +76,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /quotes/{id}/edit", s.handleUpdate)
 	mux.HandleFunc("POST /quotes/{id}/delete", s.handleDelete)
 	mux.HandleFunc("GET /milestones", s.handleMilestones)
+	// random quote: one rolled quote, "another →" re-rolls it in place
+	mux.HandleFunc("GET /random", s.handleRandom)
 	// json api for scripts + the llm import (no auth — vpn only)
 	mux.HandleFunc("GET /api/speakers", s.apiSpeakers)
 	mux.HandleFunc("GET /api/quotes", s.apiListQuotes)

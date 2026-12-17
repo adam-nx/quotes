@@ -524,23 +524,31 @@ func TestMilestonesPageEmptyState(t *testing.T) {
 	}
 }
 
-func TestNavbarMilestonesLink(t *testing.T) {
+// TestNavMenu: the layout's navigation is one <details class="menu">
+// dropdown (details/summary is keyboard-focusable, no JS needed to
+// open/close) whose .menu-links panel carries every page — so all pages
+// stay reachable from the topbar. brand + the user picker stay in the bar.
+func TestNavMenu(t *testing.T) {
 	_, ts := newTestServer(t)
-	for _, path := range []string{"/", "/quotes/new"} {
+	for _, path := range []string{"/", "/quotes", "/tom", "/louis", "/milestones", "/random", "/quotes/new"} {
 		_, body := getBody(t, ts, path, nil)
-		if !strings.Contains(body, `href="/milestones"`) {
-			t.Errorf("navbar on %s missing milestones link:\n%s", path, body)
+		if !strings.Contains(body, `<details class="menu">`) {
+			t.Errorf("%s missing the nav menu details:\n%s", path, body)
 		}
-	}
-}
-
-func TestNavbarKidLinks(t *testing.T) {
-	_, ts := newTestServer(t)
-	for _, path := range []string{"/", "/quotes/new", "/milestones"} {
-		_, body := getBody(t, ts, path, nil)
-		for _, want := range []string{`href="/tom"`, `href="/louis"`} {
+		if !strings.Contains(body, `<span aria-hidden="true">☰</span><span class="vh">menu</span>`) {
+			t.Errorf("%s menu summary should be the ☰ glyph + visually-hidden label:\n%s", path, body)
+		}
+		for _, want := range []string{
+			`<a href="/">home</a>`,
+			`<a href="/quotes">all quotes</a>`,
+			`<a href="/tom">tom</a>`,
+			`<a href="/louis">louis</a>`,
+			`<a href="/milestones">milestones</a>`,
+			`<a href="/random">random</a>`,
+			`<a href="/quotes/new">+ add quote</a>`,
+		} {
 			if !strings.Contains(body, want) {
-				t.Errorf("navbar on %s missing %q:\n%s", path, want, body)
+				t.Errorf("nav menu on %s missing %q:\n%s", path, want, body)
 			}
 		}
 	}
@@ -748,7 +756,7 @@ func TestLandingLinksOut(t *testing.T) {
 	_, body := getBody(t, ts, "/", nil)
 	for _, want := range []string{
 		`href="/tom"`, `href="/louis"`, `href="/milestones"`,
-		`href="/quotes"`, `href="/quotes/new"`,
+		`href="/quotes"`, `href="/random"`, `href="/quotes/new"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("landing missing link %q:\n%s", want, body)
@@ -813,16 +821,6 @@ func TestLandingRedirectsOldQueryURLs(t *testing.T) {
 		}
 		if loc := res.Header.Get("Location"); loc != tc.want {
 			t.Errorf("GET %s redirected to %q, want %q", tc.in, loc, tc.want)
-		}
-	}
-}
-
-func TestNavbarAllQuotesLink(t *testing.T) {
-	_, ts := newTestServer(t)
-	for _, path := range []string{"/", "/tom", "/milestones", "/quotes/new"} {
-		_, body := getBody(t, ts, path, nil)
-		if !strings.Contains(body, `<a href="/quotes">all quotes</a>`) {
-			t.Errorf("navbar on %s missing all quotes link:\n%s", path, body)
 		}
 	}
 }
@@ -906,7 +904,7 @@ func TestQuoteCardsTapAndCopy(t *testing.T) {
 
 func TestToastElementOnEveryPage(t *testing.T) {
 	_, ts := newTestServer(t)
-	for _, path := range []string{"/", "/quotes", "/tom", "/milestones", "/quotes/new"} {
+	for _, path := range []string{"/", "/quotes", "/tom", "/milestones", "/random", "/quotes/new"} {
 		_, body := getBody(t, ts, path, nil)
 		if !strings.Contains(body, `<div id="toast" class="toast" aria-live="polite" hidden>`) {
 			t.Errorf("%s missing the toast element:\n%s", path, body)
@@ -1019,5 +1017,99 @@ func TestLandingEnglishPickNoClass(t *testing.T) {
 	_, body := getBody(t, ts, "/", nil)
 	if !strings.Contains(body, `<article class="quote single" data-id="1">`) {
 		t.Errorf("english landing pick should render a plain card:\n%s", body)
+	}
+}
+
+// rerollBtn is the "another →" button: hx-get re-rolls the card in place
+// (outerHTML swap of the #random-quote wrapper).
+const rerollBtn = `<button class="btn primary" type="button" hx-get="/random" hx-target="#random-quote" hx-swap="outerHTML">another →</button>`
+
+// TestRandomPageRendersAndRerolls: /random shows one of the seeded quotes
+// with the same card wiring as the landing (tap-to-edit, copy, link to the
+// quote page) plus the "another →" re-roll controls; across rolls more than
+// one quote shows up.
+func TestRandomPageRendersAndRerolls(t *testing.T) {
+	st, ts := newTestServer(t)
+	seedQuote(t, st, "2025-12-10", store.Line{Speaker: "סבא", Text: "alpha line"})
+	seedQuote(t, st, "2025-12-11", store.Line{Speaker: "סבא", Text: "beta line"})
+	seedQuote(t, st, "2025-12-12", store.Line{Speaker: "סבא", Text: "gamma line"})
+
+	seen := map[string]bool{}
+	for i := 0; i < 20; i++ {
+		code, body := getBody(t, ts, "/random", nil)
+		if code != http.StatusOK {
+			t.Fatalf("GET /random = %d", code)
+		}
+		if !strings.Contains(body, "<h1>random quote</h1>") {
+			t.Errorf("roll %d missing the heading:\n%s", i, body)
+		}
+		// exactly one of the seeded quotes, with the card wiring
+		roll := ""
+		for _, text := range []string{"alpha line", "beta line", "gamma line"} {
+			if strings.Contains(body, text) {
+				roll = text
+			}
+		}
+		if roll == "" {
+			t.Fatalf("roll %d showed none of the quotes:\n%s", i, body)
+		}
+		seen[roll] = true
+		for _, want := range []string{
+			`<article class="quote single" data-id="`, // tap-to-edit
+			`aria-label="copy quote"`,                 // copy button
+			`class="date"><a href="/quotes/`,          // link to the quote page
+			rerollBtn,
+			`<p class="muted"><a href="/random">another →</a></p>`, // no-js fallback
+		} {
+			if !strings.Contains(body, want) {
+				t.Errorf("roll %d missing %q:\n%s", i, want, body)
+			}
+		}
+	}
+	if len(seen) < 2 {
+		t.Errorf("rolls should show more than one quote, saw %v", seen)
+	}
+}
+
+func TestRandomPageEmptyState(t *testing.T) {
+	_, ts := newTestServer(t)
+	code, body := getBody(t, ts, "/random", nil)
+	if code != http.StatusOK {
+		t.Fatalf("GET /random = %d", code)
+	}
+	if !strings.Contains(body, "no quotes yet") || !strings.Contains(body, `href="/quotes/new"`) {
+		t.Errorf("empty random page should show the empty state + add link:\n%s", body)
+	}
+	// no re-roll controls without quotes
+	if strings.Contains(body, "another →") {
+		t.Errorf("empty random page should not offer a re-roll:\n%s", body)
+	}
+}
+
+// TestRandomPageHTMXFragment: the "another →" swap fetches /random with
+// HX-Request and must get just the #random-quote wrapper (heading and layout
+// stay put) — with the re-roll button inside, so the fresh roll stays
+// re-rollable.
+func TestRandomPageHTMXFragment(t *testing.T) {
+	st, ts := newTestServer(t)
+	seedQuote(t, st, "2025-12-12", store.Line{Speaker: "סבא", Text: "hello world"})
+	code, body := getBody(t, ts, "/random", map[string]string{"HX-Request": "true"})
+	if code != http.StatusOK {
+		t.Fatalf("GET /random (htmx) = %d", code)
+	}
+	if strings.Contains(body, "<html") {
+		t.Errorf("htmx response should be a fragment, got a full page:\n%s", body)
+	}
+	if strings.Contains(body, "<h1>") {
+		t.Errorf("fragment should not repeat the page heading:\n%s", body)
+	}
+	for _, want := range []string{
+		`id="random-quote"`,
+		"hello world",
+		rerollBtn,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("htmx fragment missing %q:\n%s", want, body)
+		}
 	}
 }
