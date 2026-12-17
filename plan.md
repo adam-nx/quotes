@@ -316,10 +316,19 @@ polish.
         untouched.
 11. [x] commit + push, redeploy in coolify, verify prod (healthz, pages,
         db in the bind)
-        — commit + push done 2026-12-17: `50b5722` on master, pushed to
-          origin (working tree clean, checks green — build/test/gofmt/vet).
-          redeploy in coolify + prod verification (healthz, pages, db in
-          the bind) follow as the second half of this step.
+        — commit + push done 2026-12-17: `50b5722` (+ `86d5e68` plan tick)
+          pushed to origin/master, checks green. coolify redeploy queued via
+          mcp (deployment `ecac3kdx…`, 54s, finished, app running:healthy on
+          `86d5e68`). prod verified: `/healthz` ok, `/api/quotes` valid json
+          (209), http→https 302, letsencrypt cert for the exact hostname, db
+          file present in the dropbox bind, every route live (`/` landing with
+          quote of the day + links, `/quotes`, `/tom`, `/louis`, `/milestones`
+          incl. birth lines + "around" dates, 301 `/?…` → `/quotes?…`), pager
+          attrs + copy buttons + `he` classes present in prod html. transient
+          404s on `/tom`/`/milestones` during the container swap settle within
+          ~a minute. phase 2 concluded — remaining acceptance for adam +
+          natalie: mobile + desktop eyeball (rtl alignment, tap-to-edit +
+          copy on ios/android, pager scroll) + review of `qa-report.md`.
 
 ## testing / acceptance
 
