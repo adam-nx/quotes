@@ -33,7 +33,8 @@ revisions (id, quote_id → quotes, kind -- create|update|delete
 - **history/diff**: store full json snapshots in `revisions` (create = after only, delete = before only) and render a field-level diff in the ui. storing the full content in the revision log also makes deletes recoverable.
 - **date display**: weekday is computed from the stored date and shown lowercase english, e.g. `sunday 12th december 2025` (per the example format in prompt.md).
 - **bidi**: page is `lang=en dir=ltr`; every quote text/speaker element gets `dir="auto"` so hebrew and english lines render correctly without fiddling.
-- db runs in wal mode; single file at `/data/quotes.db` inside the container.
+- db is a single file at `/data/quotes.db` inside the container, which maps to **`~/Dropbox/quotes/quotes.db`** on the host (see deployment) — so every write is synced to dropbox automatically.
+- journal mode: **not wal** — dropbox syncs the db file directly, and wal keeps recent commits in a `-wal` sidecar that could sync out of order and corrupt the cloud copy. the default rollback journal leaves one consistent `.sqlite` file on disk at all times (fine for this write volume).
 
 ## pages / ui (all lowercase english copy)
 
@@ -78,7 +79,7 @@ sunday 12th december 2025
 cmd/quotes/main.go        — server, routes
 internal/store/           — open/migrate db, all queries, fts, dedupe hash
 internal/web/             — handlers, templates (go:embed)
-static/                   — style.css, htmx.min.js (go:embed)
+static/                   — embed.go, style.css, app.js, htmx.min.js (go:embed)
 Dockerfile
 plan.md  README.md
 ```
@@ -95,20 +96,20 @@ following the existing pattern used by jellyfin/shelfmark/books (trusted https a
 3. **coolify** (via the connected coolify integration): create a new application from the git repo, dockerfile build:
    - multi-stage: `golang:1.24-alpine` build (cgo disabled) → final image ~15–20 mb
    - listens on `$PORT` (default 8080)
-   - persistent storage: host bind `/home/adam/quotes-data` → `/data` (db at `/data/quotes.db`) — adam-owned host path so the future dropbox backup needs no sudo
+   - persistent storage: host bind `/home/adam/Dropbox/quotes` → `/data` (db at `/data/quotes.db`, i.e. `~/Dropbox/quotes/quotes.db` on the host). dropbox is already installed and syncing `~/Dropbox` on this host, so the db is backed up with zero extra tooling. note: a symlink from the host path into `~/Dropbox` won't work — symlinks inside a bind mount resolve in the container's filesystem, where `~/Dropbox` doesn't exist — so we bind the dropbox folder itself.
    - domain `https://quotes.adam-nx.uk`, letsencrypt resolver
 4. **verify** (separately, per the stack manual): dns from host + router (watch for fritz!box rebind protection — add an exception like the existing hostnames if nxdomain), cert is valid for the exact name (not `TRAEFIK DEFAULT CERT`), `/healthz` 200, api roundtrip via curl.
 
 ## build order
 
-1. scaffold: go module, store + schema + migrations, seed users/speakers
-2. web: list, add, edit, delete (htmx) + basic css
-3. filters + fts5 search
-4. revisions + history/diff view
-5. json api + dedupe + `/healthz`
-6. dockerfile, test locally
-7. coolify deploy + dns/cert verification
-8. import existing quotes through the api (llm-assisted)
+1. [x] scaffold: go module, store + schema + migrations, seed users/speakers
+2. [x] web: list, add, edit, delete (htmx) + basic css
+3. [ ] filters + fts5 search
+4. [ ] revisions + history/diff view
+5. [ ] json api + dedupe + `/healthz` (`/healthz` already exists from step 2)
+6. [ ] dockerfile, test locally
+7. [ ] coolify deploy + dns/cert verification
+8. [ ] import existing quotes through the api (llm-assisted)
 
 ## testing / acceptance
 
@@ -118,7 +119,7 @@ following the existing pattern used by jellyfin/shelfmark/books (trusted https a
 
 ## out of scope for now
 
-- backups (adam will wire dropbox to the host path later)
+- ~~backups~~ — dropbox now installed and syncing on the host; the db lives directly in `~/Dropbox/quotes` (see deployment), so it's backed up as part of the persistent storage bind. restic-style history/versioning not needed for now — dropbox keeps its own file history.
 - authentication (vpn-only is the access boundary)
 - attachments, multiple libraries, anything flashy
 
@@ -127,3 +128,40 @@ following the existing pattern used by jellyfin/shelfmark/books (trusted https a
 1. **git remote for coolify** — options: private github repo + coolify deploy key (recommended; repo has no secrets anyway), or public repo. no `gh` cli is installed on this host, so either you create the repo, or i push to a remote you point me at.
 2. **cloudflare dns records** — need to be added by adam (the traefik dns-01 token can't create records).
 3. fritz!box rebind exception for the new hostname — only if resolution fails from the lan.
+
+## status / working notes
+
+updated 2026-12-17 — steps 1–2 done, both committed.
+
+### toolchain & commands (this host)
+
+- go lives at `~/sdk/go/bin` (go 1.27.5) and is **not on the default path**: prefix commands with `export PATH=$HOME/sdk/go/bin:$PATH`.
+- build: `go build ./...` · tests: `go test ./... -count=1` · fmt check: `gofmt -l .` · vet: `go vet ./...`.
+- run locally: `QUOTES_DB=/tmp/opencode/quotes-dev.db PORT=8080 go run ./cmd/quotes` (db file defaults to `./quotes.db`).
+- smoke: `curl -s localhost:8080/healthz`, create via form post to `/quotes/new`, watch the redirect to `/quotes/{id}`.
+
+### step 1 — store (done)
+
+- `internal/store/`: sqlite via `modernc.org/sqlite` (pure go, cgo disabled), embedded sql migrations tracked in `PRAGMA user_version`, seed speakers סבא/לואי/תום.
+- full crud + revisions implemented and unit-tested (`store_test.go`), incl. delete-keeps-revision.
+- **fixed after plan update**: `store.Open` originally set `journal_mode(WAL)`; per the not-wal decision above it now leaves the default rollback journal so dropbox only ever syncs one consistent `.sqlite` file.
+
+### step 2 — web (done)
+
+- routes use the go 1.22+ method+pattern routing (`"GET /{$}"`, `"GET /quotes/{id}"`, …) in `internal/web`; `cmd/quotes/main.go` just wires store + web.
+- templates parsed once at startup from `go:embed` (`internal/web/templates/{layout,shared,list,quote,form}.html`), one set per page + `shared.html` partials (`lines`, `linerow`).
+- htmx pagination: pager links `hx-get="/?page=N" hx-target="#quotes-list" hx-swap="outerHTML" hx-push-url="true"`; server renders only the `listfragment` when `HX-Request: true`, full page otherwise. 20 quotes/page.
+- **line rows**: numbered form fields `speaker_N`, `speaker_new_N`, `text_N`; `static/app.js` clones the last row for "+ add line" and renumbers after add/remove so fields stay contiguous. the "+ new speaker…" select option posts value `__new__` and the typed name in `speaker_new_N`; unknown speakers are auto-created by the store.
+- validation errors re-render the form as 422 with the error on top and **the typed input preserved** (read back from the posted form).
+- date display: `dateFmt` template func → `friday 12th december 2025` (lowercase weekday/month, computed from the stored date, ordinal suffix).
+- bidi: page is `lang=en dir=ltr`; every speaker/text/context element carries `dir="auto"`.
+- "who's adding?" picker in the navbar → cookie `user` (1y, samesite=lax), `app.js` sets it and reloads; server falls back to `adam` for missing/unknown values and stamps it on every revision.
+- `static/`: `embed.go` (go:embed), `style.css` (warm neutrals, system-ui, mobile-first single column), `app.js`, vendored `htmx.min.js` **v2.0.4** (unpkg) — no cdn at runtime.
+- web tests (`internal/web/web_test.go`, httptest + in-memory store): empty state, list rendering incl. hebrew, create flow with inline new-speaker, validation error keeps input, update+delete, htmx fragment, pagination links, 404s, healthz, user cookie.
+- curl smoke test done: create → 303 → quote page renders like the prompt.md example; delete → 303 → `/`; static assets serve with correct content types.
+
+### notes for later steps
+
+- step 3 (filters): the filter bar goes into `list.html` above `listfragment`; same fragment-swap pattern as pagination, combining speaker/month/search params.
+- step 4 (history): `revisions` rows already store before/after json; ui needs a field-level diff render on the quote page.
+- step 6 (dockerfile): build with `CGO_ENABLED=0` (sqlite driver is pure go); binary listens on `$PORT`.
